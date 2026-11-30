@@ -5,6 +5,7 @@ import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.assertion.ViewAssertions.*;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.*;
 
 import android.graphics.Bitmap;
@@ -15,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import kr.ac.ssu.qletter.R;
@@ -37,20 +39,29 @@ public class HomeSummaryFlowTest {
   private static final String VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
   private MockWebServer server;
   private TestApi api;
+  private TimeZone originalZone;
   private volatile String status = "queued";
   private volatile boolean accepted;
   private volatile boolean readFailure;
   private volatile boolean homeFailure;
   private volatile boolean checkCompleted;
   private volatile boolean lostSubmission;
+  private volatile boolean submitLimited;
+  private volatile boolean checkLimited;
+  private volatile boolean historyLimited;
+  private volatile boolean channelOrigin;
+  private volatile int homeRetrySeconds;
   private volatile String retryBody;
   private final AtomicInteger submissions = new AtomicInteger();
   private final AtomicInteger retries = new AtomicInteger();
   private final AtomicInteger reads = new AtomicInteger();
   private final AtomicInteger checks = new AtomicInteger();
+  private final AtomicInteger dashboards = new AtomicInteger();
+  private final AtomicInteger histories = new AtomicInteger();
 
   @Before
   public void 로컬_서버와_테스트_세션을_준비해요() throws Exception {
+    originalZone = TimeZone.getDefault();
     if (Build.VERSION.SDK_INT >= 37)
       InstrumentationRegistry.getInstrumentation()
           .getUiAutomation()
@@ -65,11 +76,13 @@ public class HomeSummaryFlowTest {
             String path = request.getRequestUrl().encodedPath();
             if (path.equals("/v1/me")) return json("{\"nickname\":\"홈요약검증\"}");
             if (path.equals("/v1/dashboard")) {
-              if (homeFailure) return json("{}").setResponseCode(503);
+              dashboards.incrementAndGet();
+              if (homeFailure)
+                return json("{}").setResponseCode(503).addHeader("Retry-After", homeRetrySeconds);
               return json(
                   "{\"recentReports\":["
                       + report(false)
-                      + "],\"activeChannelCount\":2,\"summaryCounts\":{\"queued\":1,\"running\":0,\"failed\":0},\"deliveryCounts\":{\"pending\":0,\"failed\":1},\"lastCheckedAt\":null,\"nextCheckAt\":null}");
+                      + "],\"activeChannelCount\":2,\"summaryCounts\":{\"queued\":1,\"running\":0,\"failed\":0},\"deliveryCounts\":{\"pending\":0,\"failed\":1},\"lastCheckedAt\":\"2026-11-30T06:34:46.000Z\",\"nextCheckAt\":\"2026-11-30T07:34:46.000Z\"}");
             }
             if (path.equals("/v1/reports/" + REPORT)) return json(report(true));
             // #90에서 상세에 붙인 댓글 영역도 정상 응답으로 열어요.
@@ -77,13 +90,17 @@ public class HomeSummaryFlowTest {
               return json("{\"items\":[],\"nextCursor\":null}");
             if (path.equals("/v1/summary-requests") && request.getMethod().equals("POST")) {
               submissions.incrementAndGet();
+              if (submitLimited) return limited();
               accepted = true;
               if (lostSubmission)
                 return json("{\"error\":{\"code\":\"INTERNAL_ERROR\"}}").setResponseCode(500);
               return json(summary()).setResponseCode(202).setBodyDelay(200, TimeUnit.MILLISECONDS);
             }
-            if (path.equals("/v1/summary-requests"))
+            if (path.equals("/v1/summary-requests")) {
+              histories.incrementAndGet();
+              if (historyLimited) return limited();
               return json("{\"items\":[" + (accepted ? summary() : "") + "],\"nextCursor\":null}");
+            }
             if (path.equals("/v1/summary-requests/" + REQUEST + "/retry")) {
               retryBody = request.getBody().readUtf8();
               retries.incrementAndGet();
@@ -100,6 +117,7 @@ public class HomeSummaryFlowTest {
             }
             if (path.equals("/v1/channel-checks")) {
               checks.incrementAndGet();
+              if (checkLimited) return limited();
               return json(check(CHECK, "queued", null)).setResponseCode(202);
             }
             if (path.equals("/v1/channel-checks/" + CHECK))
@@ -119,23 +137,29 @@ public class HomeSummaryFlowTest {
 
   @After
   public void 테스트_세션과_서버를_정리해요() throws Exception {
+    if (originalZone != null) TimeZone.setDefault(originalZone);
     if (api != null) api.close();
     if (server != null) server.shutdown();
   }
 
   @Test
   public void 접수는_한번만_하고_회전과_탭_왕복_뒤_완료_리포트를_읽어요() throws Exception {
+    TimeZone.setDefault(TimeZone.getTimeZone("Asia/Seoul"));
     try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
       await(
           () ->
               onView(withId(R.id.home_counts))
                   .check(matches(withText(containsString("활성 채널 2개")))));
+      onView(withId(R.id.home_check_times))
+          .check(matches(withText(containsString("2026-11-30 15:34:46 +09:00"))));
       capture("home-success");
       onView(withText("로컬 확인 리포트")).perform(scrollTo(), click());
       await(
           () ->
               onView(withId(R.id.detail_body)).check(matches(withText(containsString("확인용 본문")))));
       screen.recreate();
+      await(() -> onView(withId(R.id.report_back)).check(matches(withText("← 홈"))));
+      capture("home-report-back");
       onView(withId(R.id.report_back)).perform(click());
       await(() -> onView(withId(R.id.home_title)).check(matches(isDisplayed())));
       onView(withId(R.id.tab_summary)).perform(click());
@@ -163,6 +187,8 @@ public class HomeSummaryFlowTest {
       await(
           () ->
               onView(withId(R.id.detail_body)).check(matches(withText(containsString("확인용 본문")))));
+      onView(withId(R.id.report_back)).check(matches(withText("← 요약")));
+      capture("summary-report-back");
       onView(withId(R.id.report_back)).perform(click());
       await(
           () ->
@@ -193,7 +219,7 @@ public class HomeSummaryFlowTest {
                   .check(matches(withText(R.string.summary_rate_limit))));
       onView(withId(R.id.summary_error)).perform(scrollTo());
       capture("summary-read-error");
-      onView(withId(R.id.summary_refresh)).perform(scrollTo(), click());
+      onView(withId(R.id.summary_refresh)).check(matches(not(isEnabled())));
       screen.moveToState(Lifecycle.State.CREATED);
       Thread.sleep(8500);
       assertEquals(1, reads.get());
@@ -268,6 +294,122 @@ public class HomeSummaryFlowTest {
       assertEquals(1, checks.get());
       onView(withId(R.id.home_check_status)).perform(scrollTo());
       capture("home-check-completed");
+      onView(withId(R.id.home_check)).check(matches(not(isEnabled())));
+      // 조회 완료 뒤에는 입력·탭 이동 없이 60초 만료만으로 버튼이 다시 켜져야 해요.
+      await(() -> onView(withId(R.id.home_check)).check(matches(isEnabled())), 70);
+      assertEquals(1, checks.get());
+      onView(withId(R.id.home_check)).perform(scrollTo());
+      capture("home-check-ready");
+    }
+  }
+
+  @Test
+  public void 채널_확인_제한이_끝나면_버튼만_켜고_자동_접수하지_않아요() throws Exception {
+    checkLimited = true;
+    try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+      await(() -> onView(withId(R.id.home_check)).check(matches(isEnabled())));
+      onView(withId(R.id.home_check)).perform(scrollTo(), click());
+      await(
+          () ->
+              onView(withId(R.id.home_check_error))
+                  .check(matches(withText(R.string.home_check_rate_limit))));
+      onView(withId(R.id.home_check)).check(matches(not(isEnabled())));
+      checkLimited = false;
+      await(() -> onView(withId(R.id.home_check)).check(matches(isEnabled())));
+      assertEquals(1, checks.get());
+      onView(withId(R.id.home_check)).perform(scrollTo(), click());
+      await(() -> assertEquals(2, checks.get()));
+    }
+  }
+
+  @Test
+  public void 진행_요청이_없어도_접수_제한이_끝나면_같은_입력으로_다시_누를_수_있어요() throws Exception {
+    submitLimited = true;
+    try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+      onView(withId(R.id.tab_summary)).perform(click());
+      onView(withId(R.id.summary_url)).perform(replaceText(VIDEO), closeSoftKeyboard());
+      onView(withId(R.id.summary_submit)).perform(scrollTo(), click());
+      await(
+          () ->
+              onView(withId(R.id.summary_error))
+                  .check(matches(withText(R.string.summary_rate_limit))));
+      onView(withId(R.id.summary_submit)).check(matches(not(isEnabled())));
+      screen.recreate();
+      onView(withId(R.id.summary_submit)).check(matches(not(isEnabled())));
+      capture("summary-submit-wait");
+      submitLimited = false;
+      await(() -> onView(withId(R.id.summary_submit)).check(matches(isEnabled())));
+      assertEquals(1, submissions.get());
+      onView(withId(R.id.summary_url)).check(matches(withText(VIDEO)));
+      onView(withId(R.id.summary_submit)).perform(scrollTo(), click());
+      await(
+          () ->
+              onView(withId(R.id.summary_status))
+                  .check(matches(withText(R.string.summary_queued))));
+      assertEquals(2, submissions.get());
+    }
+  }
+
+  @Test
+  public void 새로고침_대기에는_버튼을_끄고_만료_뒤_사용자가_다시_조회해요() throws Exception {
+    homeFailure = true;
+    homeRetrySeconds = 8;
+    try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+      await(
+          () -> onView(withId(R.id.home_error)).check(matches(withText(R.string.home_load_error))));
+      onView(withId(R.id.home_refresh)).check(matches(not(isEnabled())));
+      homeFailure = false;
+      await(() -> onView(withId(R.id.home_refresh)).check(matches(isEnabled())));
+      assertEquals(1, dashboards.get());
+      onView(withId(R.id.home_refresh)).perform(scrollTo(), click());
+      await(() -> assertEquals(2, dashboards.get()));
+      historyLimited = true;
+      onView(withId(R.id.tab_summary)).perform(click());
+      await(
+          () ->
+              onView(withId(R.id.summary_history_error))
+                  .check(matches(withText(R.string.summary_rate_limit))));
+      onView(withId(R.id.summary_history_refresh)).check(matches(not(isEnabled())));
+      await(() -> onView(withId(R.id.summary_history_refresh)).check(matches(isEnabled())));
+      assertEquals(1, histories.get());
+      onView(withId(R.id.summary_history_refresh)).perform(scrollTo(), click());
+      await(() -> onView(withId(R.id.summary_history_refresh)).check(matches(not(isEnabled()))));
+      await(() -> assertEquals(2, histories.get()));
+      await(
+          () ->
+              onView(withId(R.id.summary_history_error))
+                  .check(matches(withEffectiveVisibility(Visibility.VISIBLE))));
+      historyLimited = false;
+      // 화면을 떠나 있는 동안 만료돼도 복귀 시 현재 시각으로 판단해요.
+      screen.moveToState(Lifecycle.State.CREATED);
+      Thread.sleep(8500);
+      assertEquals(2, histories.get());
+      screen.moveToState(Lifecycle.State.RESUMED);
+      await(() -> onView(withId(R.id.summary_history_refresh)).check(matches(isEnabled())));
+      assertEquals(3, histories.get());
+      onView(withId(R.id.summary_history_refresh)).perform(scrollTo(), click());
+      await(() -> assertEquals(4, histories.get()));
+    }
+  }
+
+  @Test
+  public void 요약_탭으로_돌아오면_그사이_생긴_채널_요청을_받아요() throws Exception {
+    try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+      onView(withId(R.id.tab_summary)).perform(click());
+      await(() -> onView(withId(R.id.summary_empty)).check(matches(isDisplayed())));
+      assertEquals(1, histories.get());
+      onView(withId(R.id.tab_home)).perform(click());
+      accepted = true;
+      status = "completed";
+      channelOrigin = true;
+      onView(withId(R.id.tab_summary)).perform(click());
+      await(
+          () ->
+              onView(withId(R.id.summary_status))
+                  .check(matches(withText(R.string.summary_completed))));
+      onView(withText("완료 · 채널 자동")).perform(scrollTo()).check(matches(isDisplayed()));
+      assertEquals(2, histories.get());
+      assertEquals(0, submissions.get());
     }
   }
 
@@ -276,7 +418,9 @@ public class HomeSummaryFlowTest {
         + REQUEST
         + "\",\"videoId\":\"jNQXAC9IVRw\",\"url\":\""
         + VIDEO
-        + "\",\"origin\":\"direct\",\"status\":\""
+        + "\",\"origin\":\""
+        + (channelOrigin ? "channel" : "direct")
+        + "\",\"status\":\""
         + status
         + "\",\"attempt\":1,\"reportId\":"
         + (status.equals("completed") ? "\"" + REPORT + "\"" : "null")
@@ -309,8 +453,18 @@ public class HomeSummaryFlowTest {
     return new MockResponse().setHeader("Content-Type", "application/json").setBody(text);
   }
 
+  private static MockResponse limited() {
+    return json("{\"error\":{\"code\":\"RATE_LIMITED\"}}")
+        .setResponseCode(429)
+        .addHeader("Retry-After", "8");
+  }
+
   private static void await(Runnable assertion) throws Exception {
-    long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+    await(assertion, 20);
+  }
+
+  private static void await(Runnable assertion, long seconds) throws Exception {
+    long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
     while (true) {
       try {
         assertion.run();

@@ -37,6 +37,7 @@ public final class HomeViewModel extends AndroidViewModel {
   private final HomeApi api;
   private final Handler main = new Handler(Looper.getMainLooper());
   private final Runnable poll = () -> runCheck(false);
+  private final Runnable availability = this::publish;
   private final Set<String> visited = new HashSet<>();
   private Call dashboardCall;
   private Call checkCall;
@@ -64,11 +65,13 @@ public final class HomeViewModel extends AndroidViewModel {
     if (checkId == null && restoredId != null) checkId = restoredId;
     refresh();
     schedule();
+    publish();
   }
 
   void stop() {
     visible = false;
     main.removeCallbacks(poll);
+    main.removeCallbacks(availability);
   }
 
   boolean checkSession() {
@@ -79,6 +82,7 @@ public final class HomeViewModel extends AndroidViewModel {
     if (dashboardCall != null) dashboardCall.cancel();
     if (checkCall != null) checkCall.cancel();
     main.removeCallbacks(poll);
+    main.removeCallbacks(availability);
     dashboard = null;
     check = null;
     checkId = null;
@@ -91,7 +95,7 @@ public final class HomeViewModel extends AndroidViewModel {
   }
 
   void refresh() {
-    if (!checkSession() || loading || SystemClock.elapsedRealtime() < dashboardReadAt) return;
+    if (!checkSession() || !canRefresh()) return;
     loading = true;
     error = 0;
     int request = ++generation;
@@ -129,6 +133,14 @@ public final class HomeViewModel extends AndroidViewModel {
 
   boolean activeCheck() {
     return checkId != null && (check == null || !check.id.equals(checkId) || check.pending());
+  }
+
+  boolean canRefresh() {
+    return !loading && SystemClock.elapsedRealtime() >= dashboardReadAt;
+  }
+
+  boolean canRefreshCheck() {
+    return !checking && SystemClock.elapsedRealtime() >= nextReadAt;
   }
 
   boolean canCheck() {
@@ -251,7 +263,17 @@ public final class HomeViewModel extends AndroidViewModel {
   }
 
   private void publish() {
+    long now = SystemClock.elapsedRealtime();
     changes.setValue(++sequence);
+    main.removeCallbacks(availability);
+    if (!visible
+        || !sessions.isSignedIn()
+        || !Objects.equals(revision, sessions.changes().getValue())) return;
+    // 대기 종료는 버튼만 다시 그려요. 새 채널 확인을 자동 접수하지 않아요.
+    long next = Long.MAX_VALUE;
+    for (long deadline : new long[] {nextWriteAt, dashboardReadAt, nextReadAt})
+      if (deadline > now) next = Math.min(next, deadline);
+    if (next != Long.MAX_VALUE) main.postDelayed(availability, next - now);
   }
 
   @Override

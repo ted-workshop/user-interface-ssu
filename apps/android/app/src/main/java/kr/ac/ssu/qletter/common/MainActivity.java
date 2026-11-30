@@ -155,9 +155,9 @@ public class MainActivity extends AppCompatActivity {
   }
 
   /** 홈·요약에서 읽은 뒤 뒤로 가면 열었던 화면으로 돌아와요. */
-  public void openReport(String reportId) {
+  public void openReport(String reportId, String backLabel) {
     if (getSupportFragmentManager().isStateSaved() || openingAuth) return;
-    Fragment detail = ReportDetailFragment.create(reportId);
+    Fragment detail = ReportDetailFragment.create(reportId, backLabel);
     getSupportFragmentManager()
         .beginTransaction()
         .setReorderingAllowed(true)

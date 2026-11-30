@@ -43,6 +43,7 @@
   <string name="home_check_refresh">확인 상태 새로고침</string>
   <string name="home_check_times">마지막 확인: %1$s\n다음 확인: %2$s</string>
   <string name="home_time_none">아직 기록이 없어요</string>
+  <string name="home_time_unavailable">시각을 확인할 수 없어요</string>
   <string name="home_load_error">홈 현황을 불러오지 못했어요. 다시 시도해 주세요.</string>
   <string name="home_check_pending">등록한 채널을 확인하고 있어요.</string>
   <string name="home_check_complete">채널 확인을 마쳤어요. 새 영상의 리포트는 요약이 끝나면 보여요.</string>
@@ -52,7 +53,7 @@
   <string name="home_channel_checked">확인 완료</string>
   <string name="home_check_not_ready">채널 탭에서 활성 채널을 등록하고, 계정 탭에서 수신 주소를 인증해 주세요.</string>
   <string name="home_check_unavailable">채널 확인 서비스를 지금 사용할 수 없어요. 잠시 후 다시 시도해 주세요.</string>
-  <string name="home_check_rate_limit">채널 확인은 1분에 한 번 요청할 수 있어요. 잠시 후 홈을 새로고침해 주세요.</string>
+  <string name="home_check_rate_limit">채널 확인은 1분에 한 번 요청할 수 있어요. 대기가 끝나면 버튼을 다시 누를 수 있어요.</string>
   <string name="home_check_unknown">접수 여부를 확인하지 못했어요. 잠시 후 다시 눌러 주세요. 진행 중인 확인이 있으면 이어서 보여줘요.</string>
   <string name="home_check_read_error">채널 확인 상태를 읽지 못했어요. 확인 상태를 새로고침해 주세요.</string>
   <string name="home_report_row">%1$s · %2$s · %3$s</string>

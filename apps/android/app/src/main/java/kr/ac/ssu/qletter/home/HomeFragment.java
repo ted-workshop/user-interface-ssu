@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import java.util.TimeZone;
 import kr.ac.ssu.qletter.R;
 import kr.ac.ssu.qletter.common.MainActivity;
 import kr.ac.ssu.qletter.common.QletterApplication;
@@ -64,13 +65,13 @@ public final class HomeFragment extends Fragment {
 
   private void render() {
     binding.homeLoading.setVisibility(model.loading ? View.VISIBLE : View.GONE);
-    binding.homeRefresh.setEnabled(!model.loading);
+    binding.homeRefresh.setEnabled(model.canRefresh());
     binding.homeError.setVisibility(model.error == 0 ? View.GONE : View.VISIBLE);
     if (model.error != 0) binding.homeError.setText(model.error);
     binding.homeContent.setVisibility(model.dashboard == null ? View.GONE : View.VISIBLE);
     binding.homeCheck.setEnabled(model.canCheck());
     binding.homeCheckRefresh.setVisibility(model.checkId == null ? View.GONE : View.VISIBLE);
-    binding.homeCheckRefresh.setEnabled(!model.checking);
+    binding.homeCheckRefresh.setEnabled(model.canRefreshCheck());
     binding.homeCheckProgress.setVisibility(
         model.checking || model.activeCheck() ? View.VISIBLE : View.GONE);
     binding.homeCheckError.setVisibility(model.checkError == 0 ? View.GONE : View.VISIBLE);
@@ -135,15 +136,22 @@ public final class HomeFragment extends Fragment {
                       ? R.string.report_origin_channel
                       : R.string.report_origin_direct),
               getString(delivery)));
-      item.getRoot().setOnClickListener(v -> ((MainActivity) requireActivity()).openReport(row.id));
+      item.getRoot()
+          .setOnClickListener(
+              v ->
+                  ((MainActivity) requireActivity())
+                      .openReport(row.id, getString(R.string.tab_home)));
       binding.homeRecent.addView(item.getRoot());
     }
   }
 
   private String time(String value) {
-    return value == null
-        ? getString(R.string.home_time_none)
-        : value.replace('T', ' ').replace(".000Z", " UTC").replace("Z", " UTC");
+    if (value == null) return getString(R.string.home_time_none);
+    try {
+      return HomeTime.format(value, TimeZone.getDefault());
+    } catch (IllegalArgumentException invalid) {
+      return getString(R.string.home_time_unavailable);
+    }
   }
 
   @Override

@@ -72,7 +72,8 @@ public final class SummaryFragment extends Fragment {
     binding.summaryRead.setOnClickListener(
         v -> {
           if (model.current != null && model.current.reportId != null)
-            ((MainActivity) requireActivity()).openReport(model.current.reportId);
+            ((MainActivity) requireActivity())
+                .openReport(model.current.reportId, getString(R.string.tab_summary));
         });
     binding.summaryAnother.setOnClickListener(
         v -> {
@@ -108,7 +109,7 @@ public final class SummaryFragment extends Fragment {
         model.loading || model.submitting || model.loadingHistory ? View.VISIBLE : View.GONE);
     binding.summaryError.setVisibility(model.error == 0 ? View.GONE : View.VISIBLE);
     if (model.error != 0) binding.summaryError.setText(model.error);
-    binding.summaryRefresh.setEnabled(!model.loading && !model.submitting);
+    binding.summaryRefresh.setEnabled(model.canRefreshCurrent());
     binding.summaryRefresh.setVisibility(
         model.current != null || model.error != 0 ? View.VISIBLE : View.GONE);
     binding.summaryCurrent.setVisibility(model.current == null ? View.GONE : View.VISIBLE);
@@ -127,9 +128,9 @@ public final class SummaryFragment extends Fragment {
         !model.loadingHistory && model.history.isEmpty() && model.historyError == 0
             ? View.VISIBLE
             : View.GONE);
-    binding.summaryHistoryRefresh.setEnabled(!model.loadingHistory);
+    binding.summaryHistoryRefresh.setEnabled(model.canLoadHistory());
     binding.summaryMore.setVisibility(model.cursor == null ? View.GONE : View.VISIBLE);
-    binding.summaryMore.setEnabled(!model.loadingHistory);
+    binding.summaryMore.setEnabled(model.canLoadHistory());
     StringBuilder fingerprint = new StringBuilder();
     for (SummaryRequest row : model.history)
       fingerprint.append(row.id).append(row.status).append(row.reportId);

@@ -37,6 +37,7 @@ public final class SummaryViewModel extends AndroidViewModel {
   private final Long revision;
   private final Handler main = new Handler(Looper.getMainLooper());
   private final Runnable poll = this::refreshCurrent;
+  private final Runnable availability = this::publish;
   private Call call;
   private Call historyCall;
   private int generation;
@@ -70,14 +71,17 @@ public final class SummaryViewModel extends AndroidViewModel {
     if (!initialized) {
       initialized = true;
       if (restoredId != null && !restoredId.isEmpty()) restoringId = restoredId;
-      loadHistory(false);
       if (restoringId != null) read(restoringId);
-    } else schedule();
+    }
+    loadHistory(false);
+    schedule();
+    publish();
   }
 
   void stop() {
     visible = false;
     main.removeCallbacks(poll);
+    main.removeCallbacks(availability);
   }
 
   boolean checkSession() {
@@ -87,6 +91,7 @@ public final class SummaryViewModel extends AndroidViewModel {
     if (call != null) call.cancel();
     if (historyCall != null) historyCall.cancel();
     main.removeCallbacks(poll);
+    main.removeCallbacks(availability);
     current = null;
     history.clear();
     cursor = null;
@@ -117,6 +122,18 @@ public final class SummaryViewModel extends AndroidViewModel {
         && !mustRefresh
         && SystemClock.elapsedRealtime() >= nextWriteAt
         && validSession();
+  }
+
+  boolean canLoadHistory() {
+    return !loadingHistory && SystemClock.elapsedRealtime() >= nextHistoryAt;
+  }
+
+  boolean canRefreshCurrent() {
+    return !loading
+        && !submitting
+        && (uncertainUrl != null || (current == null && restoringId == null)
+            ? canLoadHistory()
+            : SystemClock.elapsedRealtime() >= nextReadAt);
   }
 
   void submit() {
@@ -187,8 +204,7 @@ public final class SummaryViewModel extends AndroidViewModel {
   }
 
   void loadHistory(boolean more) {
-    if (!checkSession() || loadingHistory || (more && cursor == null)) return;
-    if (SystemClock.elapsedRealtime() < nextHistoryAt) return;
+    if (!checkSession() || !canLoadHistory() || (more && cursor == null)) return;
     loadingHistory = true;
     historyError = 0;
     int request = ++historyGeneration;
@@ -328,7 +344,15 @@ public final class SummaryViewModel extends AndroidViewModel {
   }
 
   private void publish() {
+    long now = SystemClock.elapsedRealtime();
     changes.setValue(++sequence);
+    main.removeCallbacks(availability);
+    if (!visible || !validSession()) return;
+    // 진행 중인 요청이 없어도 대기가 끝나면 입력과 새로고침 버튼을 다시 그려요.
+    long next = Long.MAX_VALUE;
+    for (long deadline : new long[] {nextWriteAt, nextReadAt, nextHistoryAt})
+      if (deadline > now) next = Math.min(next, deadline);
+    if (next != Long.MAX_VALUE) main.postDelayed(availability, next - now);
   }
 
   private static long after(long seconds) {

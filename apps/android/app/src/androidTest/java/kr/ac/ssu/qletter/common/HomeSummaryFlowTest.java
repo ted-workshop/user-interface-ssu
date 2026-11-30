@@ -358,6 +358,7 @@ public class HomeSummaryFlowTest {
       await(
           () -> onView(withId(R.id.home_error)).check(matches(withText(R.string.home_load_error))));
       onView(withId(R.id.home_refresh)).check(matches(not(isEnabled())));
+      capture("home-refresh-wait");
       homeFailure = false;
       await(() -> onView(withId(R.id.home_refresh)).check(matches(isEnabled())));
       assertEquals(1, dashboards.get());
@@ -370,6 +371,8 @@ public class HomeSummaryFlowTest {
               onView(withId(R.id.summary_history_error))
                   .check(matches(withText(R.string.summary_rate_limit))));
       onView(withId(R.id.summary_history_refresh)).check(matches(not(isEnabled())));
+      onView(withId(R.id.summary_history_error)).perform(scrollTo());
+      capture("summary-history-wait");
       await(() -> onView(withId(R.id.summary_history_refresh)).check(matches(isEnabled())));
       assertEquals(1, histories.get());
       onView(withId(R.id.summary_history_refresh)).perform(scrollTo(), click());

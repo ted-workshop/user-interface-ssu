@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   common:
-    name: common (API ${{ matrix.api }})
+    name: common + collection (API ${{ matrix.api }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -61,6 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           evidence="$RUNNER_TEMP/qletter-device"
+          screens_saved=false
           mkdir -p "$evidence"
           printf 'PR HEAD: %s\nCheckout: %s\nAPI: %s\nSystem image: %s\nProfile: Pixel 7\nData: device-local MockWebServer\n' "$PR_HEAD_SHA" "$(git rev-parse HEAD)" "$DEVICE_API" "$SYSTEM_IMAGE" > "$evidence/environment.txt"
           "$ANDROID_HOME/emulator/emulator" -version >> "$evidence/environment.txt" 2>&1
@@ -68,8 +69,11 @@ jobs:
             # 실패한 검사도 원래 종료 코드를 유지하고 화면·로그를 남겨요.
             result=$?
             trap - EXIT
-            timeout 20s adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/home-summary-check "$evidence/" || true
-            timeout 20s adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/report-check "$evidence/" || true
+            # 공통 검사 직후 보관한 화면은 종료 시 불안정한 기기 연결로 덮어쓰지 않아요.
+            if [[ "$screens_saved" != true ]]; then
+              timeout 20s adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/home-summary-check "$evidence/" || true
+              timeout 20s adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/report-check "$evidence/" || true
+            fi
             timeout 20s adb logcat -d > "$evidence/logcat.txt" 2>&1 || true
             timeout 20s adb shell dumpsys package kr.ac.ssu.qletter.debug > "$evidence/package.txt" 2>&1 || true
             timeout 10s adb emu kill || true
@@ -87,7 +91,19 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          mise exec -- apps/android/gradlew -p apps/android connectedDebugAndroidTest -Pqletter.apiBaseUrl=http://127.0.0.1:3000/ -Pandroid.testInstrumentationRunnerArguments.package=kr.ac.ssu.qletter.common -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+          # 현재 AGP는 쉼표가 든 runner 인자를 나눠 첫 패키지만 실행하므로 각각 실행해요.
+          for group in common collection; do
+            mise exec -- apps/android/gradlew -p apps/android connectedDebugAndroidTest -Pqletter.apiBaseUrl=http://127.0.0.1:3000/ -Pandroid.testInstrumentationRunnerArguments.package="kr.ac.ssu.qletter.$group" -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+            mkdir -p "$evidence/$group"
+            cp -R apps/android/app/build/outputs/androidTest-results/connected "$evidence/$group/results"
+            cp -R apps/android/app/build/reports/androidTests/connected "$evidence/$group/report"
+            if [[ "$group" = common ]]; then
+              # 다음 APK 설치 전에 공통 화면을 보관해요.
+              adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/home-summary-check "$evidence/"
+              adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/report-check "$evidence/"
+              screens_saved=true
+            fi
+          done
       - name: 생략된 검사와 누락된 화면 확인
         run: |
           python3 - <<'PY'
@@ -96,25 +112,40 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
 
-          reports = list(Path('apps/android/app/build/outputs/androidTest-results/connected').rglob('TEST-*.xml'))
+          evidence = Path(os.environ['RUNNER_TEMP']) / 'qletter-device'
+          reports = list(evidence.glob('*/results/**/TEST-*.xml'))
           if not reports:
               raise SystemExit('기기 검사 결과 XML이 없어요.')
           totals = dict.fromkeys(('tests', 'failures', 'errors', 'skipped'), 0)
+          classes = set()
           for report in reports:
               root = ET.parse(report).getroot()
               for key in totals:
                   totals[key] += int(root.get(key, '0'))
+              classes.update(case.get('classname') for case in root.iter('testcase'))
           if not totals['tests'] or any(totals[key] for key in ('failures', 'errors', 'skipped')):
               raise SystemExit(f'기기 검사가 모두 실행·통과하지 않았어요: {totals}')
-          images = {path.stem for path in (Path(os.environ['RUNNER_TEMP']) / 'qletter-device').rglob('*.png')}
+          required_classes = {
+              'kr.ac.ssu.qletter.common.FoundationTest',
+              'kr.ac.ssu.qletter.common.ConfirmDialogTest',
+              'kr.ac.ssu.qletter.common.HomeSummaryFlowTest',
+              'kr.ac.ssu.qletter.common.ReportFlowTest',
+              'kr.ac.ssu.qletter.collection.AddToCollectionSheetTest',
+              'kr.ac.ssu.qletter.collection.CollectionDetailFragmentTest',
+              'kr.ac.ssu.qletter.collection.ReportCommentsFragmentTest',
+          }
+          if required_classes - classes:
+              raise SystemExit(f'빠진 검사 클래스: {sorted(required_classes - classes)}')
+          images = {path.stem for path in evidence.rglob('*.png')}
           required = {'home-success', 'home-error', 'home-check-completed', 'summary-initial', 'summary-queued', 'summary-completed', 'summary-failed', 'summary-read-error', 'summary-retry', 'reports-list', 'report-detail', 'reports-empty', 'reports-no-matches', 'reports-error', 'reports-retry-success', 'reports-collections', 'report-no-access', 'reports-loading', 'reports-signed-out'}
+          required.update({'home-report-back', 'summary-report-back', 'home-refresh-wait', 'summary-history-wait', 'home-check-ready', 'summary-submit-wait'})
           if required - images:
               raise SystemExit(f'빠진 화면: {sorted(required - images)}')
           if os.environ['DEVICE_API'] == '37':
               permissions = (Path(os.environ['RUNNER_TEMP']) / 'qletter-device/package.txt').read_text()
               if not re.search(r'android\.permission\.ACCESS_LOCAL_NETWORK: granted=true\b', permissions):
                   raise SystemExit('API 37 로컬 네트워크 권한 사전 허용을 확인하지 못했어요.')
-          print(f'기기 검사 결과: {totals}, 필수 화면 {len(required)}개 확인')
+          print(f'기기 검사 결과: {totals}, 검사 클래스 {len(classes)}개, 필수 화면 {len(required)}개 확인')
           PY
       - name: 검사 결과와 실제 에뮬레이터 화면 보관
         if: always()

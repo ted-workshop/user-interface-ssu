@@ -1,6 +1,6 @@
 # ADR-0052: 공통 Android 기기 검사를 GitHub 에뮬레이터에서 실행해요
 
-- 상태: 확정
+- 상태: 대체 — 검사 범위·누락 판정은 [ADR-0057](0057-android-device-coverage.md)을 따라요. 아래 실행 환경과 당시 검증 이력은 보존해요.
 - 작성일: 2026-11-26
 - 확정 근거: 사용자가 담당 범위의 남은 작업을 진행하도록 요청했어요. #28·PR #91의 기기 검증을 마무리하기 위한 실행 방법을 판단했어요.
 - 관련 기록: [ADR-0051](0051-android-home-summary.md), [ADR-0046](0046-android-report-library.md), [ADR-0011](0011-scoped-quality-checks.md)
@@ -50,6 +50,7 @@ workflow 구문·shell·경로를 확인하고, 원격 실행에서 공통 테�
 
 ## 반론과 변경 이력
 
+- 2026-12-01: #91 통합 뒤 모음 상세 테스트가 실패해도 `common`만 실행하는 CI는 통과했어요. #93의 fixture 수정에 의존해 `collection` 패키지도 검사하고 클래스·화면 누락을 판정하는 [ADR-0057](0057-android-device-coverage.md)로 범위를 넓혀요.
 - 2026-11-26: 새 리뷰 요청은 없지만 기기 검증이 남아 있음을 확인하고 실행 환경을 추가했어요. 실행 전이므로 기기 완료 조건은 미체크로 유지해요.
 - 2026-11-26: `161b93a`의 전체 Quality 검사에서 API·Android·Infra가 통과했어요. 최초 기기 실행은 Ubuntu runner의 `libpulse.so.0` 누락으로 에뮬레이터 버전 확인 중 종료됐어요([실행 로그](https://github.com/ted-workshop/user-interface-ssu/actions/runs/45751841794)). 소리를 끄는 옵션과 별개로 실행 파일이 필요한 라이브러리여서 `libpulse0` 설치를 추가했어요. 앱 기기 테스트는 아직 시작되지 않았어요.
 - 2026-11-26: `d312031`에서 공통 테스트 16개와 전체 Quality가 통과했어요. 다만 검사 후 앱 파일 경로가 없어 필수 화면 19개 수집이 실패했어요([실행 로그](https://github.com/ted-workshop/user-interface-ssu/actions/runs/45752133098)). AGP의 기본 APK 삭제 동작을 확인해 유지 옵션을 추가했어요. 화면 누락 검사는 그대로 두고 재실행해요.

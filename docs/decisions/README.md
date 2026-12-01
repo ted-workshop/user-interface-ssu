@@ -59,11 +59,12 @@
 | [ADR-0044](0044-nickname-change-http.md) | 닉네임 변경은 세션 사용자의 계정 행만 갱신해요 | 확정 | 2026-11-22 |
 | [ADR-0049](0049-report-mail-html.md) | 채널 리포트 메일을 Qletter 스타일의 안전한 HTML로 렌더링해요 | 확정 | 2026-11-24 |
 | [ADR-0051](0051-android-home-summary.md) | 홈 현황과 영상 요약을 기존 API에 연결해요 | 대체 | 2026-11-25 |
-| [ADR-0052](0052-android-device-ci.md) | 공통 Android 기기 검사를 GitHub 에뮬레이터에서 실행해요 | 확정 | 2026-11-26 |
+| [ADR-0052](0052-android-device-ci.md) | 공통 Android 기기 검사를 GitHub 에뮬레이터에서 실행해요 | 대체 | 2026-11-26 |
 | [ADR-0053](0053-home-summary-review.md) | 홈·요약의 대기 종료와 복귀 상태를 갱신해요 | 확정 | 2026-11-30 |
 | [ADR-0054](0054-android-phone-layout.md) | 실기기에서 키보드 가림을 막고 화면 위아래 고정 영역을 줄여요 | 확정 | 2026-12-01 |
 | [ADR-0055](0055-android-video-thumbnails.md) | 리포트 목록에 YouTube 영상 썸네일을 보여 줘요 | 확정 | 2026-12-01 |
 | [ADR-0056](0056-android-collection-add-reports.md) | 모음 상세에서 리포트를 추가하고 새 모음 버튼을 제목 줄로 옮겨요 | 확정 | 2026-12-01 |
+| [ADR-0057](0057-android-device-coverage.md) | 공통 기기 검사에서 모음·댓글 회귀와 검사 누락을 확인해요 | 확정 | 2026-12-01 |
 
 상태는 채택 여부를 뜻해요. 구현·배포·실제 사용 검증 여부는 각 기록에서 따로 확인해요.
 

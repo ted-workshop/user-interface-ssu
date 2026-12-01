@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createApp } from "../src/app";
 import { sha256Hex } from "../src/auth";
-import { enqueueAnalysis } from "../src/jobs/analysis";
+import { DAILY_ADMISSION_LIMIT, enqueueAnalysis } from "../src/jobs/analysis";
 import {
   claimChannelCheck,
   completeChannelCheck,
@@ -718,35 +718,47 @@ test("지금 확인은 남은 채널이 있으면 후속 작업을 대기시켜 
 
 test("채널 자동 접수도 계정별 하루 상한을 함께 쓰고 남은 영상은 다음 확인으로 미뤄요", async () => {
   await seedBaseline();
-  const items = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"];
-  await runBackgroundJobs(settings, providers(items.map((id) => video(id))));
-  expect(
-    (
-      await sql(
-        "SELECT j.video_id AS videoId FROM summary_requests q JOIN analysis_jobs j ON j.id = q.analysis_job_id ORDER BY j.video_id",
-      ).all()
-    ).results,
-  ).toEqual([{ videoId: "aaaaaaaaaaa" }, { videoId: "bbbbbbbbbbb" }]);
+  // 상한까지 여러 번 확인해도 같은 UTC 하루(08시 시작) 안에 끝나게 1시간 주기로 확인해요.
+  await sql(
+    "INSERT INTO user_settings (user_id, check_interval_minutes) VALUES (?, 60) ON CONFLICT(user_id) DO UPDATE SET check_interval_minutes = 60",
+    owner,
+  ).run();
+  const hourly = 3600;
+  // 상한보다 하나 많은 새 영상이에요. 한 확인은 새 영상을 2개까지 접수해요.
+  const items = Array.from({ length: DAILY_ADMISSION_LIMIT + 1 }, (_, index) =>
+    String(index).padStart(11, "a"),
+  );
+  const run = () =>
+    runBackgroundJobs(settings, providers(items.map((id) => video(id))));
+  await run();
+  expect(await count("summary_requests")).toBe(2);
+  for (
+    let checks = 1;
+    (await count("summary_requests")) < DAILY_ADMISSION_LIMIT;
+    checks++
+  ) {
+    if (checks > DAILY_ADMISSION_LIMIT)
+      throw new Error("상한까지 접수하지 못했어요.");
+    clock += hourly;
+    await run();
+  }
+  expect(await count("summary_requests")).toBe(DAILY_ADMISSION_LIMIT);
 
-  clock += interval;
-  await runBackgroundJobs(settings, providers(items.map((id) => video(id))));
-  expect(await count("summary_requests")).toBe(3);
   // 한도를 넘은 영상은 관측만 남고 다음 확인에서 다시 시도해요.
+  clock += hourly;
+  await run();
+  expect(await count("summary_requests")).toBe(DAILY_ADMISSION_LIMIT);
   expect(
     (
       await sql(
-        "SELECT o.video_id AS videoId FROM subscription_videos o WHERE o.is_baseline = 0 AND NOT EXISTS (SELECT 1 FROM summary_requests q JOIN analysis_jobs j ON j.id = q.analysis_job_id WHERE q.subscription_id = o.subscription_id AND j.video_id = o.video_id) ORDER BY o.video_id",
+        "SELECT o.video_id AS videoId FROM subscription_videos o WHERE o.is_baseline = 0 AND NOT EXISTS (SELECT 1 FROM summary_requests q JOIN analysis_jobs j ON j.id = q.analysis_job_id WHERE q.subscription_id = o.subscription_id AND j.video_id = o.video_id)",
       ).all()
     ).results,
-  ).toEqual([{ videoId: "ddddddddddd" }]);
-
-  clock += interval;
-  await runBackgroundJobs(settings, providers(items.map((id) => video(id))));
-  expect(await count("summary_requests")).toBe(3);
+  ).toHaveLength(1);
 
   clock += 86_400;
-  await runBackgroundJobs(settings, providers(items.map((id) => video(id))));
-  expect(await count("summary_requests")).toBe(4);
+  await run();
+  expect(await count("summary_requests")).toBe(DAILY_ADMISSION_LIMIT + 1);
 });
 
 test("확인 중 중지한 채널은 공급자를 호출하지 않고 결과도 남기지 않아요", async () => {

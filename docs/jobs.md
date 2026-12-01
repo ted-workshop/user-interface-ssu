@@ -11,7 +11,7 @@
 - `enqueueAnalysis(DB, {userId, url, model, subscriptionId?, admissionLimit?})`: 요청과 공통 작업을 함께 저장해요.
   서버에서 인증한 userId와 설정한 model만 전달해요. subscriptionId가 없으면 직접 요청이에요.
   같은 사용자·영상·생성 설정은 같은 요청 ID를 반환하고 기존 보고서도 재사용해요.
-  직접 요약 HTTP는 확정한 하루 3회 상한을 admissionLimit으로 전달해 접수·차감을 한 batch로 저장해요.
+  직접 요약 HTTP는 하루 상한(현재 20회, ADR-0024)을 admissionLimit으로 전달해 접수·차감을 한 batch로 저장해요.
   생략은 내부 자동화 호출용이에요. HTTP의 공급자 설정 미비는 0으로 전달해 새 실행 접수만 거부해요.
   `accepted`는 새 접수인지 구분하는 내부 값이고 HTTP는 202·200으로 변환해요.
 - `getAnalysisRequest(DB, userId, requestId)` / `retryAnalysis(DB, userId, requestId, attempt)`:
@@ -29,7 +29,7 @@
   이후에는 처음 관측한 영상만 `enqueueAnalysis`로 접수해요. 채널별 공급자 실패와 확인 작업 자체의 실패를 분리해요.
   한 확인은 최근 확인이 오래된 순으로 채널 2개·새 분석 2건까지만 처리하고 나머지는 다음 확인으로 미뤄요.
   지금 확인에서 활성 구독이 남으면 `continued_from_id`로 같은 묶음의 후속 작업을 대기시키고 `nextCheckId`로 알려줘요.
-  채널 자동 접수도 직접 요약과 같은 계정별 하루 3회 접수 한도를 쓰고, 한도를 넘은 영상은 관측만 남겨 다시 시도해요.
+  채널 자동 접수도 직접 요약과 같은 계정별 하루 접수 한도를 쓰고, 한도를 넘은 영상은 관측만 남겨 다시 시도해요.
 - `runBackgroundJobs(env)`: 저장된 분석·발송·인증 메일·채널 확인 대기 행을 처리해요. 인증 메일은 [ADR-0028](decisions/0028-auth-http.md)의 `auth_mail_outbox`예요. Worker의 scheduled 핸들러가 호출하므로
   HTTP 핸들러에서 장기 `waitUntil()` 작업으로 실행하지 않아요.
 

@@ -48,6 +48,9 @@ public class CollectionDetailFragmentTest {
   private static final String TAG = "collection";
 
   private final List<String> removes = new CopyOnWriteArrayList<>();
+  private final List<String> puts = new CopyOnWriteArrayList<>();
+  // 리포트 추가 시트가 받는 내 리포트 목록이에요. 기본은 비어 있어요.
+  private volatile String myReports = "{\"items\":[],\"nextCursor\":null}";
   private final AtomicInteger lists = new AtomicInteger();
   private final AtomicInteger collectionLists = new AtomicInteger();
   private MockWebServer server;
@@ -79,6 +82,11 @@ public class CollectionDetailFragmentTest {
         new Dispatcher() {
           @Override
           public MockResponse dispatch(RecordedRequest request) {
+            if ("PUT".equals(request.getMethod())) {
+              puts.add(request.getPath());
+              serverCount++;
+              return new MockResponse().setResponseCode(204);
+            }
             if ("DELETE".equals(request.getMethod())) {
               removes.add(request.getPath());
               serverCount--;
@@ -88,7 +96,7 @@ public class CollectionDetailFragmentTest {
             }
             String path = request.getPath();
             // 리포트 탭의 내 리포트 목록, 리포트 상세와 그 댓글, 닉네임이에요.
-            if (path.startsWith("/v1/reports?")) return json("{\"items\":[],\"nextCursor\":null}");
+            if (path.startsWith("/v1/reports?")) return json(myReports);
             if (path.startsWith("/v1/reports/r0/comments"))
               return json("{\"items\":[],\"nextCursor\":null}");
             if (path.startsWith("/v1/reports/")) return json(detail());
@@ -350,6 +358,71 @@ public class CollectionDetailFragmentTest {
   }
 
   /** 리포트 탭을 거치지 않고 하단 탭 자리에 모음 상세만 바로 열어요. */
+  @Test
+  public void 리포트_추가_시트에서_담으면_담음으로_바뀌고_닫으면_목록을_다시_받아요() {
+    myReports =
+        "{\"items\":["
+            + report("r0", "이미 담긴 리포트")
+            + ","
+            + report("n1", "새 리포트")
+            + "],\"nextCursor\":null}";
+    try (ActivityScenario<MainActivity> screen = open()) {
+      await(screen, activity -> rows(activity) == 20);
+      screen.onActivity(activity -> view(activity, R.id.detail_add_reports_button).performClick());
+      await(screen, activity -> sheetRows(activity) == 2);
+      screen.onActivity(
+          activity -> {
+            // 모음 상세가 이미 받은 r0은 처음부터 담음이에요.
+            View added = sheetRow(activity, 0).findViewById(R.id.report_remove);
+            assertEquals("담음", ((TextView) added).getText().toString());
+            assertEquals(false, added.isEnabled());
+            View add = sheetRow(activity, 1).findViewById(R.id.report_remove);
+            assertEquals("담기", ((TextView) add).getText().toString());
+            add.performClick();
+            // 담는 동안 다시 눌러도 한 번만 보내요.
+            add.performClick();
+          });
+      await(
+          screen,
+          activity ->
+              "담음"
+                  .equals(
+                      ((TextView) sheetRow(activity, 1).findViewById(R.id.report_remove))
+                          .getText()
+                          .toString()));
+      assertEquals(1, puts.size());
+      assertEquals("/v1/collections/k1/reports/n1", puts.get(0));
+      int before = lists.get();
+      screen.onActivity(
+          activity ->
+              sheet(activity).requireView().findViewById(R.id.add_reports_done).performClick());
+      // 닫으면 모음 상세가 목록과 개수를 다시 받아요.
+      await(screen, activity -> sheet(activity) == null && lists.get() == before + 1);
+    }
+  }
+
+  @Nullable
+  private static DialogFragment sheet(MainActivity activity) {
+    Fragment fragment = detail(activity);
+    return fragment == null
+        ? null
+        : (DialogFragment)
+            fragment.getChildFragmentManager().findFragmentByTag("add_reports_sheet");
+  }
+
+  private static int sheetRows(MainActivity activity) {
+    DialogFragment sheet = sheet(activity);
+    View root = sheet == null ? null : sheet.getView();
+    if (root == null) return -1;
+    // 줄이 실제로 그려진 뒤에 세요. 그래야 바로 눌러 볼 수 있어요.
+    return ((RecyclerView) root.findViewById(R.id.add_reports_list)).getChildCount();
+  }
+
+  private static View sheetRow(MainActivity activity, int position) {
+    RecyclerView list = sheet(activity).requireView().findViewById(R.id.add_reports_list);
+    return list.findViewHolderForAdapterPosition(position).itemView;
+  }
+
   private ActivityScenario<MainActivity> open() {
     ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class);
     screen.onActivity(

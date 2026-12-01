@@ -72,7 +72,11 @@ public class CollectionsFragment extends Fragment {
     collectionApi = new CollectionApi(app.api(), getResources());
     binding.collectionsRetry.setOnClickListener(v -> loadCollections());
     loadCollections();
-    binding.newCollectionButton.setOnClickListener(v -> showNewCollectionSheet(-1));
+  }
+
+  /** 리포트 탭 제목 옆의 새 모음 버튼이 불러요. */
+  public void createCollection() {
+    if (binding != null) showNewCollectionSheet(-1);
   }
 
   @Override

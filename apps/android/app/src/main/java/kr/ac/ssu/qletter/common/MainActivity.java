@@ -2,6 +2,7 @@ package kr.ac.ssu.qletter.common;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -52,8 +53,15 @@ public class MainActivity extends AppCompatActivity {
           Insets barsInset =
               insets.getInsets(
                   WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+          // 키보드가 열려 있으면 하단 탭을 숨겨 남은 높이를 모두 입력 중인 화면에 줘요.
+          boolean typing = insets.isVisible(WindowInsetsCompat.Type.ime());
           int bottom =
-              Math.max(barsInset.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
+              typing
+                  ? Math.max(
+                      barsInset.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+                  : barsInset.bottom;
+          binding.tabs.setVisibility(typing ? View.GONE : View.VISIBLE);
+          binding.tabsDivider.setVisibility(typing ? View.GONE : View.VISIBLE);
           view.setPadding(barsInset.left, barsInset.top, barsInset.right, bottom);
           return new WindowInsetsCompat.Builder(insets)
               .setInsets(

@@ -5,7 +5,7 @@
     android:layout_width="match_parent" android:layout_height="match_parent">
     <LinearLayout
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:minHeight="64dp" android:paddingStart="16dp" android:paddingEnd="16dp"
+        android:minHeight="52dp" android:paddingStart="16dp" android:paddingEnd="16dp"
         android:orientation="horizontal" android:gravity="center_vertical">
         <TextView
             android:layout_width="24dp" android:layout_height="24dp"
@@ -22,11 +22,12 @@
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/tab_content" android:layout_width="match_parent"
         android:layout_height="0dp" android:layout_weight="1" />
-    <View android:layout_width="match_parent" android:layout_height="1dp"
+    <View android:id="@+id/tabs_divider"
+        android:layout_width="match_parent" android:layout_height="1dp"
         android:background="@color/q_line_default" />
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/tabs" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:minHeight="76dp"
+        android:layout_height="wrap_content" android:minHeight="0dp" app:itemPaddingTop="8dp" app:itemPaddingBottom="8dp"
         android:background="@color/q_bg_default" app:elevation="0dp"
         app:labelVisibilityMode="labeled" app:itemHorizontalTranslationEnabled="false"
         app:itemActiveIndicatorStyle="@null" app:itemIconTint="@color/q_tab_ink"

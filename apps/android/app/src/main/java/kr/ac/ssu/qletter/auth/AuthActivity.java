@@ -75,7 +75,10 @@ public final class AuthActivity extends AppCompatActivity {
           Insets system =
               insets.getInsets(
                   WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-          view.setPadding(system.left, system.top, system.right, system.bottom);
+          // edge-to-edge에서는 adjustResize가 화면을 줄이지 않아 키보드 높이를 직접 비워요.
+          int bottom =
+              Math.max(system.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
+          view.setPadding(system.left, system.top, system.right, bottom);
           return new WindowInsetsCompat.Builder(insets)
               .setInsets(
                   WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout(),

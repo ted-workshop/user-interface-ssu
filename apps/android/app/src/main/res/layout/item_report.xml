@@ -11,25 +11,43 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:minHeight="64dp"
-    android:orientation="vertical"
+    android:orientation="horizontal"
     android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
     android:paddingTop="8dp"
     android:paddingBottom="8dp">
 
-    <TextView
-      android:id="@+id/report_title"
-      style="@style/QletterText.Subhead"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content" />
+    <ImageView
+      android:id="@+id/report_thumbnail"
+      android:layout_width="112dp"
+      android:layout_height="63dp"
+      android:background="@drawable/q_video_thumb"
+      android:importantForAccessibility="no"
+      android:scaleType="centerCrop" />
 
-    <TextView
-      android:id="@+id/report_metadata"
-      style="@style/QletterText.Xs"
-      android:layout_width="match_parent"
+    <LinearLayout
+      android:layout_width="0dp"
       android:layout_height="wrap_content"
-      android:layout_marginTop="8dp" />
+      android:layout_marginStart="12dp"
+      android:layout_weight="1"
+      android:orientation="vertical">
+
+      <TextView
+        android:id="@+id/report_title"
+        style="@style/QletterText.Subhead"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2" />
+
+      <TextView
+        android:id="@+id/report_metadata"
+        style="@style/QletterText.Xs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" />
+    </LinearLayout>
   </LinearLayout>
 
   <Button

@@ -212,6 +212,7 @@ final class CollectionApi {
       reports.add(
           new CollectionReport(
               item.getString("id"),
+              item.optString("videoId", null),
               // 공급자가 주지 않은 제목·채널은 null로 와요(ADR-0036).
               textOr(item, "title", resources.getString(R.string.report_untitled)),
               textOr(item, "channelName", resources.getString(R.string.report_unknown_channel)),

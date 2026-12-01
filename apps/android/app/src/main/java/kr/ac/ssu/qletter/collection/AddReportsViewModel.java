@@ -84,6 +84,11 @@ public final class AddReportsViewModel extends ViewModel {
     return adding.contains(reportId);
   }
 
+  /** 여러 줄을 담을 때 마지막 응답까지 시트를 열어 둬요. */
+  boolean hasPendingAdds() {
+    return !adding.isEmpty();
+  }
+
   /** more가 false면 처음부터, true면 이어서 받아요. */
   void load(boolean more) {
     Status now = status.getValue();

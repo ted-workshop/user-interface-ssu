@@ -88,11 +88,32 @@ public final class AddReportsSheet extends BottomSheetDialogFragment {
     sheet.addReportsList.setAdapter(adapter);
     // 처음 목록을 못 받았으면 같은 버튼이 다시 시도예요.
     sheet.addReportsMore.setOnClickListener(v -> model.load(!model.reports().isEmpty()));
-    sheet.addReportsDone.setOnClickListener(v -> dismiss());
+    sheet.addReportsDone.setOnClickListener(
+        v -> {
+          if (!model.hasPendingAdds()) dismiss();
+        });
     ViewCompat.setAccessibilityPaneTitle(view, getString(R.string.add_reports_title));
 
-    model.changes().observe(getViewLifecycleOwner(), seq -> adapter.notifyDataSetChanged());
+    model
+        .changes()
+        .observe(
+            getViewLifecycleOwner(),
+            seq -> {
+              adapter.notifyDataSetChanged();
+              renderDismissState();
+            });
     model.status().observe(getViewLifecycleOwner(), this::render);
+    renderDismissState();
+  }
+
+  /** 완료·뒤로·바깥 터치·아래로 끌기 모두 마지막 담기 응답을 기다려요(ADR-0058). */
+  private void renderDismissState() {
+    boolean pending = model.hasPendingAdds();
+    sheet.addReportsDone.setEnabled(!pending);
+    setCancelable(!pending);
+    Dialog dialog = getDialog();
+    if (dialog instanceof BottomSheetDialog)
+      ((BottomSheetDialog) dialog).getBehavior().setDraggable(!pending);
   }
 
   @Override

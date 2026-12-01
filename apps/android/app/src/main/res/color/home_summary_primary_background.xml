@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 요약 접수가 불가능한 동안은 버튼 바탕도 회색으로 구분해요. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:color="@color/q_ink_faint" android:state_enabled="false" />
+  <item android:color="@color/q_ink_strong" />
+</selector>

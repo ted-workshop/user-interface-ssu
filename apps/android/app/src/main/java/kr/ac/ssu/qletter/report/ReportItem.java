@@ -10,6 +10,7 @@ final class ReportItem {
   final String title;
   final String channel;
   final String channelUrl;
+  final String videoId;
   final String videoUrl;
   final String savedAt;
   final String origin;
@@ -22,7 +23,8 @@ final class ReportItem {
     title = text(json, "title", resources.getString(R.string.report_untitled));
     channel = text(json, "channelName", resources.getString(R.string.report_unknown_channel));
     channelUrl = text(json, "channelUrl", "");
-    videoUrl = ReportLinks.video(json.getString("videoId"));
+    videoId = json.getString("videoId");
+    videoUrl = ReportLinks.video(videoId);
     JSONObject viewer = json.optJSONObject("viewerContext");
     savedAt = viewer == null ? json.getString("createdAt") : viewer.getString("savedAt");
     origin = viewer == null ? "" : viewer.getString("origin");

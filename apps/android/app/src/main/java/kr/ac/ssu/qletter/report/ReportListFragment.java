@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.List;
 import kr.ac.ssu.qletter.R;
+import kr.ac.ssu.qletter.common.VideoThumbnail;
 import kr.ac.ssu.qletter.databinding.FragmentReportListBinding;
 import kr.ac.ssu.qletter.databinding.ItemReportBinding;
 
@@ -203,6 +204,7 @@ public final class ReportListFragment extends Fragment {
     @Override
     public void onBindViewHolder(@NonNull ReportHolder holder, int position) {
       ReportItem item = rows.get(position);
+      VideoThumbnail.load(holder.row.reportThumbnail, item.videoId);
       holder.row.reportTitle.setText(item.title);
       holder.row.reportMetadata.setText(item.metadata(getResources()));
       holder.row.reportOpen.setOnClickListener(v -> open(item));

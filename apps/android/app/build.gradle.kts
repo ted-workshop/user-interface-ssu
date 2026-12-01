@@ -83,6 +83,7 @@ dependencies {
     implementation(libs.lifecycle.livedata)
     implementation(libs.okhttp)
     implementation(libs.markwon.core)
+    implementation(libs.glide)
     debugImplementation(libs.moshi)
     testImplementation(libs.mockwebserver)
     testImplementation(libs.arch.core.testing)

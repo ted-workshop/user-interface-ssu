@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.Calendar;
 import java.util.List;
 import kr.ac.ssu.qletter.R;
+import kr.ac.ssu.qletter.common.VideoThumbnail;
 import kr.ac.ssu.qletter.databinding.ItemCollectionReportBinding;
 
 public class CollectionReportAdapter
@@ -46,6 +47,7 @@ public class CollectionReportAdapter
   public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
     CollectionReport item = items.get(position);
     Context context = holder.itemView.getContext();
+    VideoThumbnail.load(holder.binding.reportThumbnail, item.getVideoId());
     holder.binding.reportTitle.setText(item.getTitle());
     holder.binding.reportChannel.setText(
         context.getString(
@@ -74,7 +76,7 @@ public class CollectionReportAdapter
   }
 
   /** 피그마처럼 오늘·어제는 말로, 그 밖에는 "11월 16일"처럼 보여 줘요. */
-  private static String dayLabel(Context context, long millis) {
+  static String dayLabel(Context context, long millis) {
     Calendar created = Calendar.getInstance();
     created.setTimeInMillis(millis);
     Calendar today = Calendar.getInstance();

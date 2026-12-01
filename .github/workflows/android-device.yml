@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   common:
-    name: common (API ${{ matrix.api }})
+    name: common + collection (API ${{ matrix.api }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -87,7 +87,7 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          mise exec -- apps/android/gradlew -p apps/android connectedDebugAndroidTest -Pqletter.apiBaseUrl=http://127.0.0.1:3000/ -Pandroid.testInstrumentationRunnerArguments.package=kr.ac.ssu.qletter.common -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+          mise exec -- apps/android/gradlew -p apps/android connectedDebugAndroidTest -Pqletter.apiBaseUrl=http://127.0.0.1:3000/ -Pandroid.testInstrumentationRunnerArguments.package=kr.ac.ssu.qletter.common,kr.ac.ssu.qletter.collection -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
       - name: 생략된 검사와 누락된 화면 확인
         run: |
           python3 - <<'PY'
@@ -100,21 +100,35 @@ jobs:
           if not reports:
               raise SystemExit('기기 검사 결과 XML이 없어요.')
           totals = dict.fromkeys(('tests', 'failures', 'errors', 'skipped'), 0)
+          classes = set()
           for report in reports:
               root = ET.parse(report).getroot()
               for key in totals:
                   totals[key] += int(root.get(key, '0'))
+              classes.update(case.get('classname') for case in root.iter('testcase'))
           if not totals['tests'] or any(totals[key] for key in ('failures', 'errors', 'skipped')):
               raise SystemExit(f'기기 검사가 모두 실행·통과하지 않았어요: {totals}')
+          required_classes = {
+              'kr.ac.ssu.qletter.common.FoundationTest',
+              'kr.ac.ssu.qletter.common.ConfirmDialogTest',
+              'kr.ac.ssu.qletter.common.HomeSummaryFlowTest',
+              'kr.ac.ssu.qletter.common.ReportFlowTest',
+              'kr.ac.ssu.qletter.collection.AddToCollectionSheetTest',
+              'kr.ac.ssu.qletter.collection.CollectionDetailFragmentTest',
+              'kr.ac.ssu.qletter.collection.ReportCommentsFragmentTest',
+          }
+          if required_classes - classes:
+              raise SystemExit(f'빠진 검사 클래스: {sorted(required_classes - classes)}')
           images = {path.stem for path in (Path(os.environ['RUNNER_TEMP']) / 'qletter-device').rglob('*.png')}
           required = {'home-success', 'home-error', 'home-check-completed', 'summary-initial', 'summary-queued', 'summary-completed', 'summary-failed', 'summary-read-error', 'summary-retry', 'reports-list', 'report-detail', 'reports-empty', 'reports-no-matches', 'reports-error', 'reports-retry-success', 'reports-collections', 'report-no-access', 'reports-loading', 'reports-signed-out'}
+          required.update({'home-report-back', 'summary-report-back', 'home-refresh-wait', 'summary-history-wait', 'home-check-ready', 'summary-submit-wait'})
           if required - images:
               raise SystemExit(f'빠진 화면: {sorted(required - images)}')
           if os.environ['DEVICE_API'] == '37':
               permissions = (Path(os.environ['RUNNER_TEMP']) / 'qletter-device/package.txt').read_text()
               if not re.search(r'android\.permission\.ACCESS_LOCAL_NETWORK: granted=true\b', permissions):
                   raise SystemExit('API 37 로컬 네트워크 권한 사전 허용을 확인하지 못했어요.')
-          print(f'기기 검사 결과: {totals}, 필수 화면 {len(required)}개 확인')
+          print(f'기기 검사 결과: {totals}, 검사 클래스 {len(classes)}개, 필수 화면 {len(required)}개 확인')
           PY
       - name: 검사 결과와 실제 에뮬레이터 화면 보관
         if: always()

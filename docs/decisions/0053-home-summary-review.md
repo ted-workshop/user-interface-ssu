@@ -49,3 +49,4 @@
 
 - 2026-11-30: 리뷰어가 지적한 3개 필수 수정과 새로고침·재진입 개선 2개를 반영했어요. UTC임을 명시하면 충분하다는 기존 결정을 기기 시간대 표시로 바꿨어요. 키보드 배치는 실제 휴대폰 피드백을 기다리는 항목으로 남겨요.
 - 2026-11-30: `083d32f`의 [Quality](https://github.com/ted-workshop/user-interface-ssu/actions/runs/46385180192)와 [API 35/37 검사](https://github.com/ted-workshop/user-interface-ssu/actions/runs/46385180152)가 통과했어요(JVM 42개, 기기 각 20개, 실패·생략 없음). 캡처에서 비활성 버튼의 색이 구분되지 않는 것을 확인해 위 표시를 보완했어요. 이 후속 변경의 최종 검사·화면은 PR에 기록해요.
+- 2026-12-01: Galaxy S25에서 키보드가 열리면 탭 내용 칸이 사라지는 것을 확인했어요. 키보드 배치는 [ADR-0054](0054-android-phone-layout.md)로 바꿔요.

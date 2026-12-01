@@ -101,6 +101,9 @@ public class CollectionDetailFragmentTest {
                       + "}],\"nextCursor\":null}")
                   .setBodyDelay(refreshDelay, TimeUnit.MILLISECONDS);
             }
+            // 앱이 처음 여는 홈 현황(#91)처럼 이 테스트가 보지 않는 요청은 세지 않아요.
+            if (!path.startsWith("/v1/collections/k1/reports"))
+              return new MockResponse().setResponseCode(404);
             long delay = lists.incrementAndGet() > 1 ? refreshDelay : 0;
             // 서버처럼 담은 시각 최신순으로 20개를 주고, cursor가 있으면 그다음을 줘요.
             boolean next = request.getRequestUrl().queryParameter("cursor") != null;

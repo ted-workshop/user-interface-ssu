@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="report_intro">직접 요약한 영상과 채널에서 받은 영상을 한곳에 모아 둬요.</string>
+  <string name="report_intro">직접 요약한 영상과 채널 영상을 모아 둬요.</string>
   <string name="report_mine">내 리포트</string>
   <string name="report_collections">모음</string>
   <string name="report_search_hint">제목으로 찾기</string>

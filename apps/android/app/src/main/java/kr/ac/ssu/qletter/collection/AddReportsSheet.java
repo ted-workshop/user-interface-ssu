@@ -88,7 +88,10 @@ public final class AddReportsSheet extends BottomSheetDialogFragment {
     sheet.addReportsList.setAdapter(adapter);
     // 처음 목록을 못 받았으면 같은 버튼이 다시 시도예요.
     sheet.addReportsMore.setOnClickListener(v -> model.load(!model.reports().isEmpty()));
-    sheet.addReportsDone.setOnClickListener(v -> dismiss());
+    sheet.addReportsDone.setOnClickListener(
+        v -> {
+          if (!model.busy()) dismiss();
+        });
     ViewCompat.setAccessibilityPaneTitle(view, getString(R.string.add_reports_title));
 
     model.changes().observe(getViewLifecycleOwner(), seq -> adapter.notifyDataSetChanged());
@@ -118,6 +121,10 @@ public final class AddReportsSheet extends BottomSheetDialogFragment {
     if (status.loadError != null) showMessage(status.loadError);
     else if (!status.loading && empty) showMessage(getString(R.string.add_reports_empty));
     else sheet.addReportsMessage.setVisibility(View.GONE);
+    // 담는 중에는 완료·뒤로·바깥 누르기·아래로 끌기를 모두 막아요. 응답이 오면 다시 닫을 수 있어요.
+    boolean busy = model.busy();
+    setCancelable(!busy);
+    sheet.addReportsDone.setEnabled(!busy);
     sheet.addReportsMore.setVisibility(
         model.hasMore() || status.loadError != null ? View.VISIBLE : View.GONE);
     sheet.addReportsMore.setEnabled(!status.loading);

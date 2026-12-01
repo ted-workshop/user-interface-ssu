@@ -50,6 +50,11 @@ public class CollectionDetailFragmentTest {
   private final List<String> removes = new CopyOnWriteArrayList<>();
   private final List<String> puts = new CopyOnWriteArrayList<>();
   // 리포트 추가 시트가 받는 내 리포트 목록이에요. 기본은 비어 있어요.
+  // 이 리포트를 담는 응답만 이만큼 늦게 줘요. 담는 중에 닫기를 막는지 볼 때 써요.
+  private volatile String slowPut;
+  private volatile long putDelay;
+  // true면 늦게 주는 담기를 실패(500)로 답해요.
+  private volatile boolean putFails;
   private volatile String myReports = "{\"items\":[],\"nextCursor\":null}";
   private final AtomicInteger lists = new AtomicInteger();
   private final AtomicInteger collectionLists = new AtomicInteger();
@@ -83,9 +88,14 @@ public class CollectionDetailFragmentTest {
           @Override
           public MockResponse dispatch(RecordedRequest request) {
             if ("PUT".equals(request.getMethod())) {
-              puts.add(request.getPath());
+              String put = request.getPath();
+              puts.add(put);
               serverCount++;
-              return new MockResponse().setResponseCode(204);
+              boolean slow = slowPut != null && put.endsWith("/" + slowPut);
+              if (slow && putFails) serverCount--;
+              return new MockResponse()
+                  .setResponseCode(slow && putFails ? 500 : 204)
+                  .setHeadersDelay(slow ? putDelay : 0, TimeUnit.MILLISECONDS);
             }
             if ("DELETE".equals(request.getMethod())) {
               removes.add(request.getPath());
@@ -399,6 +409,99 @@ public class CollectionDetailFragmentTest {
       // 닫으면 모음 상세가 목록과 개수를 다시 받아요.
       await(screen, activity -> sheet(activity) == null && lists.get() == before + 1);
     }
+  }
+
+  @Test
+  public void 담는_중에는_시트를_닫지_못하고_마지막_담기가_끝나면_닫혀서_목록을_다시_받아요() {
+    myReports =
+        "{\"items\":["
+            + report("n1", "빠른 리포트")
+            + ","
+            + report("n2", "느린 리포트")
+            + "],\"nextCursor\":null}";
+    slowPut = "n2";
+    putDelay = 1500;
+    try (ActivityScenario<MainActivity> screen = open()) {
+      await(screen, activity -> rows(activity) == 20);
+      screen.onActivity(activity -> view(activity, R.id.detail_add_reports_button).performClick());
+      await(screen, activity -> sheetRows(activity) == 2);
+      // 담기를 누르면 줄을 다시 그려서, 줄마다 그려진 뒤에 눌러요.
+      await(screen, activity -> "담기".equals(sheetLabel(activity, 0)));
+      screen.onActivity(
+          activity -> sheetRow(activity, 0).findViewById(R.id.report_remove).performClick());
+      await(screen, activity -> "담기".equals(sheetLabel(activity, 1)));
+      screen.onActivity(
+          activity -> sheetRow(activity, 1).findViewById(R.id.report_remove).performClick());
+      // 빠른 담기는 끝났지만 느린 담기가 남아 있어요.
+      await(screen, activity -> "담음".equals(sheetLabel(activity, 0)));
+      screen.onActivity(
+          activity -> {
+            DialogFragment shown = sheet(activity);
+            View done = shown.requireView().findViewById(R.id.add_reports_done);
+            assertEquals(false, done.isEnabled());
+            done.performClick();
+            // 뒤로 가기도 막혀요.
+            shown.requireDialog().onBackPressed();
+          });
+      screen.onActivity(activity -> assertEquals(true, sheet(activity) != null));
+      int before = lists.get();
+      await(screen, activity -> "담음".equals(sheetLabel(activity, 1)));
+      screen.onActivity(
+          activity -> {
+            View done = sheet(activity).requireView().findViewById(R.id.add_reports_done);
+            assertEquals(true, done.isEnabled());
+            done.performClick();
+          });
+      // 두 담기가 모두 반영된 뒤 닫혀서 모음 상세가 한 번 다시 받아요.
+      await(screen, activity -> sheet(activity) == null && lists.get() == before + 1);
+      assertEquals(2, puts.size());
+    }
+  }
+
+  @Test
+  public void 늦게_실패한_담기도_끝날_때까지_닫지_못하고_실패를_보여_줘요() {
+    myReports = "{\"items\":[" + report("n1", "느린 리포트") + "],\"nextCursor\":null}";
+    slowPut = "n1";
+    putDelay = 1500;
+    putFails = true;
+    try (ActivityScenario<MainActivity> screen = open()) {
+      await(screen, activity -> rows(activity) == 20);
+      screen.onActivity(activity -> view(activity, R.id.detail_add_reports_button).performClick());
+      await(screen, activity -> sheetRows(activity) == 1);
+      screen.onActivity(
+          activity -> {
+            sheetRow(activity, 0).findViewById(R.id.report_remove).performClick();
+            sheet(activity).requireDialog().onBackPressed();
+          });
+      screen.onActivity(activity -> assertEquals(true, sheet(activity) != null));
+      // 실패하면 다시 담을 수 있고, 안내가 보이고, 닫을 수 있어요.
+      await(
+          screen,
+          activity ->
+              "담기".equals(sheetLabel(activity, 0))
+                  && sheet(activity)
+                          .requireView()
+                          .findViewById(R.id.add_reports_error)
+                          .getVisibility()
+                      == View.VISIBLE
+                  && sheet(activity).requireView().findViewById(R.id.add_reports_done).isEnabled());
+      int before = lists.get();
+      screen.onActivity(
+          activity ->
+              sheet(activity).requireView().findViewById(R.id.add_reports_done).performClick());
+      await(screen, activity -> sheet(activity) == null);
+      // 담긴 것이 없으니 모음 상세는 다시 받지 않아요.
+      SystemClock.sleep(500);
+      assertEquals(before, lists.get());
+    }
+  }
+
+  /** 줄이 다시 그려지는 동안에는 빈 글자를 돌려줘서 기다리는 쪽이 다음에 다시 봐요. */
+  private static String sheetLabel(MainActivity activity, int position) {
+    RecyclerView list = sheet(activity).requireView().findViewById(R.id.add_reports_list);
+    RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
+    if (holder == null) return "";
+    return ((TextView) holder.itemView.findViewById(R.id.report_remove)).getText().toString();
   }
 
   @Nullable

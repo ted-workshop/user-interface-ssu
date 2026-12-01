@@ -84,6 +84,11 @@ public final class AddReportsViewModel extends ViewModel {
     return adding.contains(reportId);
   }
 
+  /** 담기 응답을 기다리는 중이에요. 이때 시트를 닫으면 결과를 모음 상세에 알리지 못해서 닫기를 막아요. */
+  boolean busy() {
+    return !adding.isEmpty();
+  }
+
   /** more가 false면 처음부터, true면 이어서 받아요. */
   void load(boolean more) {
     Status now = status.getValue();
@@ -131,6 +136,9 @@ public final class AddReportsViewModel extends ViewModel {
                   added.add(id);
                   changed.setValue(true);
                   publish();
+                  // 마지막 담기가 끝나면 시트가 다시 닫힐 수 있게 상태를 다시 그려요.
+                  Status now = status.getValue();
+                  status.setValue(new Status(now.loading, now.loadError, now.addError));
                 });
           }
 

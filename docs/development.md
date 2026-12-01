@@ -174,7 +174,7 @@ bunx wrangler d1 execute DB --local --command "UPDATE users SET email_verified_a
 ```
 
 직접 요약 HTTP는 [계약](api-contract.md)의 Bearer 세션을 검사해요. 세션은 `POST /v1/auth/sessions`로 발급해요.
-새 분석·재시도는 계정별 UTC 하루 합계 3회예요. 키·모델이 준비되지 않으면 새 분석은 503이며 기존 요청 조회와 결과 재사용은 가능해요.
+새 분석·재시도는 계정별 UTC 하루 합계 20회예요(시연·테스트용 임시 값, ADR-0024). 키·모델이 준비되지 않으면 새 분석은 503이며 기존 요청 조회와 결과 재사용은 가능해요.
 workerd 검사는 격리된 D1 세션과 공급자 fixture로 동작해요. 실제 로그인·공급자 검증을 대신하지 않아요.
 
 ## 채널·수신 설정 확인

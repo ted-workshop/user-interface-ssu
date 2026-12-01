@@ -12,6 +12,7 @@ import {
 import { createApp } from "../src/app";
 import {
   claimAnalysis,
+  DAILY_ADMISSION_LIMIT,
   enqueueAnalysis,
   failAnalysis,
   markAnalysisDispatched,
@@ -426,16 +427,20 @@ describe("직접 요약 HTTP 계약", () => {
   });
 
   test("동시 접수에서도 일일 상한을 넘기지 않고 UTC 다음 날 다시 접수해요", async () => {
+    // 상한보다 하나 많은 서로 다른 영상을 동시에 접수해요.
+    const urls = [
+      url,
+      ...Array.from(
+        { length: DAILY_ADMISSION_LIMIT },
+        (_, index) => `https://youtu.be/${String(index).padStart(11, "x")}`,
+      ),
+    ];
     const responses = await Promise.all(
-      [
-        url,
-        "https://youtu.be/abcdefghijk",
-        "https://youtu.be/0123456789_",
-        "https://youtu.be/ABCDEFGHIJK",
-      ].map((value) => post({ url: value })),
+      urls.map((value) => post({ url: value })),
     );
     expect(responses.map((response) => response.status).sort()).toEqual([
-      202, 202, 202, 429,
+      ...Array(DAILY_ADMISSION_LIMIT).fill(202),
+      429,
     ]);
     const denied = responses.find((response) => response.status === 429);
     expect(denied?.headers.get("retry-after")).toBe(
@@ -444,9 +449,9 @@ describe("직접 요약 HTTP 계약", () => {
     expect(await denied?.json()).toEqual({
       error: { code: "USAGE_LIMIT_REACHED" },
     });
-    expect(await count("analysis_jobs")).toBe(3);
-    expect(await count("videos")).toBe(3);
-    expect(await count("summary_admissions")).toBe(3);
+    expect(await count("analysis_jobs")).toBe(DAILY_ADMISSION_LIMIT);
+    expect(await count("videos")).toBe(DAILY_ADMISSION_LIMIT);
+    expect(await count("summary_admissions")).toBe(DAILY_ADMISSION_LIMIT);
     await sql("UPDATE sessions SET expires_at = ?", now + 172_800).run();
     vi.spyOn(Date, "now").mockReturnValue((now + 86_400) * 1_000);
     expect((await post({ url: "https://youtu.be/zzzzzzzzzzz" })).status).toBe(
@@ -495,16 +500,21 @@ describe("직접 요약 HTTP 계약", () => {
   test("일일 상한에 도달한 실패는 재시도 불가로 조회되고 429에서 실행을 늘리지 않아요", async () => {
     const item = await (await post()).json<Resource>();
     await failNext();
-    for (const videoId of ["abcdefghijk", "0123456789_"])
-      expect((await post({ url: `https://youtu.be/${videoId}` })).status).toBe(
-        202,
-      );
+    // 남은 하루 접수를 다른 영상으로 모두 써요.
+    for (let index = 1; index < DAILY_ADMISSION_LIMIT; index++)
+      expect(
+        (
+          await post({
+            url: `https://youtu.be/${String(index).padStart(11, "x")}`,
+          })
+        ).status,
+      ).toBe(202);
     expect(
       (await (await request(`/${item.id}`)).json<Resource>()).retryable,
     ).toBe(false);
     expect((await retryRequest(item.id)).status).toBe(429);
     expect(await count("analysis_attempts")).toBe(1);
-    expect(await count("summary_admissions")).toBe(3);
+    expect(await count("summary_admissions")).toBe(DAILY_ADMISSION_LIMIT);
   });
 
   test.each(["quota", "configuration", "provider_outcome_unknown"])(

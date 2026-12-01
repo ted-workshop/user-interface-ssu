@@ -35,7 +35,7 @@ function admissionLimit(env: Env) {
     apiKey: env.GEMINI_API_KEY,
     model: env.GEMINI_MODEL,
   });
-  // 새 분석·재시도의 하루 3회 정책은 ADR-0024를 따라요.
+  // 새 분석·재시도의 하루 상한은 ADR-0024(2026-12-01 20회로 변경)를 따라요.
   return config.success ? DAILY_ADMISSION_LIMIT : 0;
 }
 

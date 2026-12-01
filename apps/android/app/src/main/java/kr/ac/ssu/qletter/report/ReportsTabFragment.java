@@ -46,8 +46,15 @@ public final class ReportsTabFragment extends Fragment {
           @Override
           public void onTabReselected(TabLayout.Tab tab) {}
         });
+    binding.newCollectionButton.setOnClickListener(
+        v -> {
+          Fragment collections = getChildFragmentManager().findFragmentByTag("collections");
+          if (collections instanceof CollectionsFragment)
+            ((CollectionsFragment) collections).createCollection();
+        });
     getChildFragmentManager().addOnBackStackChangedListener(backStack);
     if (getChildFragmentManager().findFragmentById(R.id.reports_content) == null) select(selected);
+    binding.newCollectionButton.setVisibility(selected == 1 ? View.VISIBLE : View.GONE);
     showHeader();
   }
 
@@ -65,6 +72,8 @@ public final class ReportsTabFragment extends Fragment {
       change.add(R.id.reports_content, current, tag);
     } else change.show(current).setMaxLifecycle(current, Lifecycle.State.RESUMED);
     change.setPrimaryNavigationFragment(current).commitNow();
+    if (binding != null)
+      binding.newCollectionButton.setVisibility(section == 1 ? View.VISIBLE : View.GONE);
   }
 
   private void showHeader() {

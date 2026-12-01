@@ -14,6 +14,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import java.util.ArrayList;
 import java.util.Objects;
 import kr.ac.ssu.qletter.R;
 import kr.ac.ssu.qletter.common.ConfirmDialog;
@@ -98,6 +99,12 @@ public class CollectionDetailFragment extends Fragment {
           if (sessionChanged()) return;
           model.remove(result.getString(ConfirmDialog.RESULT_ID));
         });
+    children.setFragmentResultListener(
+        AddReportsSheet.REQUEST_KEY,
+        this,
+        (key, result) -> {
+          if (!sessionChanged()) model.refresh();
+        });
     // 리포트 상세는 같은 FragmentManager에서 이 화면 대신 열려요. 그 상세의 모음에 담기 시트에서
     // 이 모음이 바뀌었을 수 있어서, 돌아오면 목록·개수를 다시 받아요.
     getParentFragmentManager()
@@ -131,6 +138,7 @@ public class CollectionDetailFragment extends Fragment {
           if (Boolean.TRUE.equals(model.removingAny().getValue())) return;
           CollectionNameSheet.show(getChildFragmentManager(), collection);
         });
+    binding.detailAddReportsButton.setOnClickListener(v -> openAddReports());
     binding.detailDeleteButton.setOnClickListener(
         v -> CollectionDeleteDialog.show(getChildFragmentManager(), collection));
     showHeader();
@@ -224,6 +232,13 @@ public class CollectionDetailFragment extends Fragment {
   }
 
   /** 리포트 상세를 이 화면 자리에 열어요. 뒤로 가면 스크롤 위치 그대로 돌아와요. */
+  /** 지금 받아 둔 리포트는 시트에서 담음으로 보여 줘요. 안 받은 리포트를 다시 담아도 서버가 성공으로 답해요. */
+  private void openAddReports() {
+    ArrayList<String> loaded = new ArrayList<>();
+    for (CollectionReport report : model.reports()) loaded.add(report.getId());
+    AddReportsSheet.open(getChildFragmentManager(), collection.getId(), loaded);
+  }
+
   private void openReport(CollectionReport report) {
     if (sessionChanged() || getParentFragmentManager().isStateSaved()) return;
     getParentFragmentManager()

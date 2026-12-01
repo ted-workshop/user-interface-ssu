@@ -86,6 +86,15 @@ final class CollectionApi {
     return send(request, this::parseReports, R.string.collection_error_load_reports, result);
   }
 
+  /** 모음 상세의 리포트 추가 시트용으로, 내 리포트를 저장한 시각 최신순으로 20개씩 불러와요. */
+  Call myReports(@Nullable String cursor, Result<Page<CollectionReport>> result) {
+    HttpUrl.Builder url =
+        api.endpoint("reports").addQueryParameter("limit", String.valueOf(REPORT_PAGE_LIMIT));
+    if (cursor != null) url.addQueryParameter("cursor", cursor);
+    Request request = new Request.Builder().url(url.build()).build();
+    return send(request, this::parseReports, R.string.collection_error_load_reports, result);
+  }
+
   /** 모음에 담기 시트용으로, 내 모음과 그 모음에 이 리포트가 담겼는지를 함께 불러와요. */
   Call checksForReport(String reportId, Result<Page<CollectionCheck>> result) {
     Request request =

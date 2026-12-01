@@ -87,7 +87,18 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          mise exec -- apps/android/gradlew -p apps/android connectedDebugAndroidTest -Pqletter.apiBaseUrl=http://127.0.0.1:3000/ -Pandroid.testInstrumentationRunnerArguments.package=kr.ac.ssu.qletter.common,kr.ac.ssu.qletter.collection -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+          # 현재 AGP는 쉼표가 든 runner 인자를 나눠 첫 패키지만 실행하므로 각각 실행해요.
+          for group in common collection; do
+            mise exec -- apps/android/gradlew -p apps/android connectedDebugAndroidTest -Pqletter.apiBaseUrl=http://127.0.0.1:3000/ -Pandroid.testInstrumentationRunnerArguments.package="kr.ac.ssu.qletter.$group" -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+            mkdir -p "$evidence/$group"
+            cp -R apps/android/app/build/outputs/androidTest-results/connected "$evidence/$group/results"
+            cp -R apps/android/app/build/reports/androidTests/connected "$evidence/$group/report"
+            if [[ "$group" = common ]]; then
+              # 다음 APK 설치 전에 공통 화면을 보관해요.
+              adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/home-summary-check "$evidence/"
+              adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/report-check "$evidence/"
+            fi
+          done
       - name: 생략된 검사와 누락된 화면 확인
         run: |
           python3 - <<'PY'
@@ -96,7 +107,8 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
 
-          reports = list(Path('apps/android/app/build/outputs/androidTest-results/connected').rglob('TEST-*.xml'))
+          evidence = Path(os.environ['RUNNER_TEMP']) / 'qletter-device'
+          reports = list(evidence.glob('*/results/**/TEST-*.xml'))
           if not reports:
               raise SystemExit('기기 검사 결과 XML이 없어요.')
           totals = dict.fromkeys(('tests', 'failures', 'errors', 'skipped'), 0)
@@ -119,7 +131,7 @@ jobs:
           }
           if required_classes - classes:
               raise SystemExit(f'빠진 검사 클래스: {sorted(required_classes - classes)}')
-          images = {path.stem for path in (Path(os.environ['RUNNER_TEMP']) / 'qletter-device').rglob('*.png')}
+          images = {path.stem for path in evidence.rglob('*.png')}
           required = {'home-success', 'home-error', 'home-check-completed', 'summary-initial', 'summary-queued', 'summary-completed', 'summary-failed', 'summary-read-error', 'summary-retry', 'reports-list', 'report-detail', 'reports-empty', 'reports-no-matches', 'reports-error', 'reports-retry-success', 'reports-collections', 'report-no-access', 'reports-loading', 'reports-signed-out'}
           required.update({'home-report-back', 'summary-report-back', 'home-refresh-wait', 'summary-history-wait', 'home-check-ready', 'summary-submit-wait'})
           if required - images:

@@ -3,6 +3,7 @@ package kr.ac.ssu.qletter.common;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
@@ -71,10 +72,12 @@ public class ConfirmDialogTest {
                 "target-1");
           });
 
+      onView(withId(R.id.confirm_title)).inRoot(isDialog()).check(matches(withText("대상을 삭제할까요?")));
       scenario.recreate();
       scenario.onActivity(activity -> register(activity, lastId));
-      onView(withId(R.id.confirm_title)).check(matches(withText("대상을 삭제할까요?")));
-      onView(withId(R.id.confirm_ok)).perform(click());
+      // 회전 직후 Activity 창을 고르면 앞의 확인창 때문에 포커스를 얻지 못해요.
+      onView(withId(R.id.confirm_title)).inRoot(isDialog()).check(matches(withText("대상을 삭제할까요?")));
+      onView(withId(R.id.confirm_ok)).inRoot(isDialog()).perform(click());
       InstrumentationRegistry.getInstrumentation().waitForIdleSync();
       assertEquals("target-1", lastId.get());
     }

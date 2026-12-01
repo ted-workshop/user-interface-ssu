@@ -41,5 +41,6 @@
 
 ## 반론과 변경 이력
 
+- 2026-12-01: #93·#94가 squash merge된 뒤 PR #96의 기준을 `main`으로 정렬했어요. `a680ffb` 위에 이 PR의 두 커밋만 다시 적용하고 목차의 ADR-0055·0057을 모두 보존했어요. workflow와 확인창 검사 내용은 기존 `39a016b`와 같고, 새 HEAD에서 CI를 다시 확인해요.
 - 2026-12-01: #93의 모음 검사 추가 제안을 확인하고 공통 CI에 반영해요. 열려 있는 #94·#95의 ADR-0055·0056과 번호가 겹치지 않게 0057을 사용해요.
 - 2026-12-01: `2078a0d`의 [Quality](https://github.com/ted-workshop/user-interface-ssu/actions/runs/46583204930)는 모두 통과했어요. [첫 기기 실행](https://github.com/ted-workshop/user-interface-ssu/actions/runs/46583205025)에서는 두 API 모두 공통 20개만 실행됐고 API 35의 새 클래스 누락 판정이 이를 잡았어요. API 37은 확인창 복원 뒤 Espresso가 포커스 없는 Activity 창을 고른 실패 1개도 있었어요. 패키지별 실행·결과 보관과 공통 확인창의 명시적 창 선택을 고치고 다시 검사해요. 기존 실패를 생략하거나 성공으로 바꾸지 않아요.

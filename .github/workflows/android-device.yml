@@ -61,6 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           evidence="$RUNNER_TEMP/qletter-device"
+          screens_saved=false
           mkdir -p "$evidence"
           printf 'PR HEAD: %s\nCheckout: %s\nAPI: %s\nSystem image: %s\nProfile: Pixel 7\nData: device-local MockWebServer\n' "$PR_HEAD_SHA" "$(git rev-parse HEAD)" "$DEVICE_API" "$SYSTEM_IMAGE" > "$evidence/environment.txt"
           "$ANDROID_HOME/emulator/emulator" -version >> "$evidence/environment.txt" 2>&1
@@ -68,8 +69,11 @@ jobs:
             # 실패한 검사도 원래 종료 코드를 유지하고 화면·로그를 남겨요.
             result=$?
             trap - EXIT
-            timeout 20s adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/home-summary-check "$evidence/" || true
-            timeout 20s adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/report-check "$evidence/" || true
+            # 공통 검사 직후 보관한 화면은 종료 시 불안정한 기기 연결로 덮어쓰지 않아요.
+            if [[ "$screens_saved" != true ]]; then
+              timeout 20s adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/home-summary-check "$evidence/" || true
+              timeout 20s adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/report-check "$evidence/" || true
+            fi
             timeout 20s adb logcat -d > "$evidence/logcat.txt" 2>&1 || true
             timeout 20s adb shell dumpsys package kr.ac.ssu.qletter.debug > "$evidence/package.txt" 2>&1 || true
             timeout 10s adb emu kill || true
@@ -97,6 +101,7 @@ jobs:
               # 다음 APK 설치 전에 공통 화면을 보관해요.
               adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/home-summary-check "$evidence/"
               adb pull /sdcard/Android/data/kr.ac.ssu.qletter.debug/files/report-check "$evidence/"
+              screens_saved=true
             fi
           done
       - name: 생략된 검사와 누락된 화면 확인

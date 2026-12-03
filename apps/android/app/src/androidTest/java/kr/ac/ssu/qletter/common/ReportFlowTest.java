@@ -205,7 +205,7 @@ public class ReportFlowTest {
                   .check(matches(withText(R.string.report_no_matches))));
 
       screen.recreate();
-      onView(withId(R.id.report_search)).check(matches(withText("찾을 제목")));
+      onView(withId(R.id.report_search)).check(matches(withText("  찾을 제목  ")));
       onView(withId(R.id.report_origin)).check(matches(withSpinnerText("채널 자동")));
       onView(withId(R.id.report_delivery)).check(matches(withSpinnerText("발송 실패")));
       onView(withId(R.id.report_reset)).perform(click());

@@ -54,9 +54,13 @@ function runWorkflow(
 ) {
   const directory = mkdtempSync(join(tmpdir(), "qletter-deploy-workflow-"));
   directories.push(directory);
-  for (const name of ["scripts", "apps/api", "bin"])
+  for (const name of ["scripts", "apps/api/src", "bin"])
     mkdirSync(join(directory, name), { recursive: true });
-  for (const file of ["scripts/release.ts", "apps/api/wrangler.jsonc"])
+  for (const file of [
+    "scripts/release.ts",
+    "apps/api/wrangler.jsonc",
+    "apps/api/src/summary-models.ts",
+  ])
     copyFileSync(join(import.meta.dir, "..", file), join(directory, file));
   const trace = join(directory, "calls.jsonl");
   writeFileSync(trace, "");

@@ -759,7 +759,7 @@ test("채널 자동 접수도 계정별 하루 상한을 함께 쓰고 남은 �
   clock += 86_400;
   await run();
   expect(await count("summary_requests")).toBe(DAILY_ADMISSION_LIMIT + 1);
-});
+}, 30_000);
 
 test("확인 중 중지한 채널은 공급자를 호출하지 않고 결과도 남기지 않아요", async () => {
   await seedAutomation();

@@ -416,6 +416,7 @@ export async function failAnalysis(
   code: string,
   now = unixNow(),
   usage: unknown = null,
+  diagnostic?: { providerReason: string; providerStatus: number | null },
 ) {
   const sql = (query: string, ...values: (string | number | null)[]) =>
     statement(db, query, ...values);
@@ -444,7 +445,7 @@ export async function failAnalysis(
     ...failRequests(db, claim.id, now),
   ]);
   if (rows[0]?.meta.changes === 1)
-    jobLog("analysis", claim.id, "failed", claim.attempt, code);
+    jobLog("analysis", claim.id, "failed", claim.attempt, code, diagnostic);
 }
 
 function failRequests(db: D1Database, id: string, now: number) {

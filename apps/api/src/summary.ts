@@ -1,15 +1,10 @@
 import { GoogleGenAI, type Interactions } from "@google/genai";
 import { z } from "zod";
-
-const agenticVideoModels = new Set([
-  "gemini-3.5-flash-lite",
-  "gemini-3.6-flash",
-  "gemini-3.7-flash",
-]);
+import { isSupportedAgenticVideoModel } from "./summary-models";
 
 export const summaryConfigSchema = z.object({
   apiKey: z.string().trim().min(1),
-  model: z.string().refine((model) => agenticVideoModels.has(model)),
+  model: z.string().refine(isSupportedAgenticVideoModel),
   timeoutMs: z.number().int().min(1_000).max(600_000).default(600_000),
 });
 export type SummaryConfig = z.input<typeof summaryConfigSchema>;

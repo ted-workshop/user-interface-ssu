@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { isSupportedAgenticVideoModel } from "../apps/api/src/summary-models";
 
 type QualityRun = {
   head_sha: string;
@@ -50,8 +51,11 @@ export function createDeploymentConfig(
   model: string,
 ) {
   assertSha(sha);
-  if (!model.trim())
+  const normalizedModel = model.trim();
+  if (!normalizedModel)
     throw new Error("GEMINI_MODEL을 production 환경 Variable에 설정해 주세요.");
+  if (!isSupportedAgenticVideoModel(normalizedModel))
+    throw new Error("GEMINI_MODEL이 API에서 지원하지 않는 모델이에요.");
   if (
     // D1 ID는 대소문자 16진수의 8-4-4-4-12 UUID 형식인지 확인해요.
     !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(databaseId) ||
@@ -67,7 +71,7 @@ export function createDeploymentConfig(
     ...local,
     workers_dev: true,
     preview_urls: false,
-    vars: { ...local.vars, BUILD_REVISION: sha, GEMINI_MODEL: model.trim() },
+    vars: { ...local.vars, BUILD_REVISION: sha, GEMINI_MODEL: normalizedModel },
     d1_databases: [{ ...db, database_id: databaseId }],
   };
 }

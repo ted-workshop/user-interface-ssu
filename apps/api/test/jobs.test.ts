@@ -643,6 +643,42 @@ describe("D1 영속 분석 실행", () => {
     },
   );
 
+  test.each([
+    {
+      reason: "timeout",
+      httpStatus: null,
+      failureCode: "provider_outcome_unknown",
+    },
+    { reason: "temporary", httpStatus: 503, failureCode: "temporary" },
+  ] as const)(
+    "공급자 $reason 실패를 비밀값 없이 실행 로그에 구분해요",
+    async ({ reason, httpStatus, failureCode }) => {
+      const log = vi.spyOn(console, "info").mockImplementation(() => {});
+      io.generate = vi.fn(async () => {
+        throw new SummaryError(reason, httpStatus);
+      });
+      const request = await enqueue();
+
+      await run();
+
+      const failure = log.mock.calls
+        .map(([line]) => JSON.parse(String(line)))
+        .find((entry) => entry.event === "job.failed");
+      expect(failure).toMatchObject({
+        event: "job.failed",
+        jobId: expect.any(String),
+        failureCode,
+        providerReason: reason,
+        providerStatus: httpStatus,
+      });
+      expect(JSON.stringify(failure)).not.toContain(env.GEMINI_API_KEY);
+      expect(await readRequest(request.id)).toMatchObject({
+        status: "failed",
+        failureCode,
+      });
+    },
+  );
+
   test.each([new Error("fixture-unexpected-error"), null])(
     "예상하지 못한 공급자 오류 %s도 결과 불명으로 보존해요",
     async (error) => {

@@ -59,7 +59,8 @@ describe("운영 시크릿 파일", () => {
     const result = prepare(path);
     expect(result.exitCode).toBe(0);
     expect(await Bun.file(path).json()).toEqual(credentials);
-    expect(statSync(path).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32")
+      expect(statSync(path).mode & 0o777).toBe(0o600);
     expect(result.stdout.toString()).toBe("");
     expect(result.stderr.toString()).toBe("");
   });
@@ -87,7 +88,8 @@ describe("운영 시크릿 파일", () => {
     const result = prepare(path);
     expect(result.exitCode).not.toBe(0);
     expect(await Bun.file(path).text()).toBe("existing fixture");
-    expect(statSync(path).mode & 0o777).toBe(0o644);
+    if (process.platform !== "win32")
+      expect(statSync(path).mode & 0o777).toBe(0o644);
     for (const secret of Object.values(credentials))
       expect(result.stdout.toString() + result.stderr.toString()).not.toContain(
         secret,
@@ -170,6 +172,12 @@ describe("배포 설정", () => {
         createDeploymentConfig(local, databaseId, sha, value),
       ).toThrow("GEMINI_MODEL");
     }
+  });
+
+  test("Worker가 지원하지 않는 Gemini 모델은 원격 배포 전에 거부해요", () => {
+    expect(() =>
+      createDeploymentConfig(local, databaseId, sha, "gemini-3.8-flash"),
+    ).toThrow("GEMINI_MODEL");
   });
 });
 

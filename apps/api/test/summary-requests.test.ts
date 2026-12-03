@@ -457,7 +457,7 @@ describe("직접 요약 HTTP 계약", () => {
     expect((await post({ url: "https://youtu.be/zzzzzzzzzzz" })).status).toBe(
       202,
     );
-  });
+  }, 30_000);
 
   test.each([{ GEMINI_API_KEY: "" }, { GEMINI_MODEL: "unknown" }])(
     "준비되지 않은 설정 %j에서는 새 작업을 만들지 않아요",

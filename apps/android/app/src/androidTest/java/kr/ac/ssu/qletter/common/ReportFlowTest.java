@@ -208,6 +208,7 @@ public class ReportFlowTest {
       onView(withId(R.id.report_search)).check(matches(withText("  찾을 제목  ")));
       onView(withId(R.id.report_origin)).check(matches(withSpinnerText("채널 자동")));
       onView(withId(R.id.report_delivery)).check(matches(withSpinnerText("발송 실패")));
+      onView(withId(R.id.report_channel)).check(matches(isDisplayed()));
       onView(withId(R.id.report_reset)).perform(click());
       HttpUrl reset = nextListUrl();
       assertNull(reset.queryParameter("q"));

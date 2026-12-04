@@ -1,7 +1,15 @@
 import { z } from "zod";
-import { OPENCODE_DEFAULT_REASONING_EFFORT } from "../opencode-summary";
+import {
+  OPENCODE_DEFAULT_REASONING_EFFORT,
+  OPENCODE_REASONING_EFFORTS,
+} from "../opencode-summary";
 import type { AnalysisJobRow, ExpiredRunRow, IdRow, RequestRow } from "../rows";
-import { parseYouTubeUrl, SummaryError, summaryConfigSchema } from "../summary";
+import {
+  isAgenticVideoModel,
+  parseYouTubeUrl,
+  SummaryError,
+  summaryConfigSchema,
+} from "../summary";
 import {
   ANALYSIS_LEASE_SECONDS,
   type JobClaim,
@@ -21,7 +29,7 @@ export const DAILY_ADMISSION_LIMIT = 20;
 const openCodeGenerationProfileSchema = z.object({
   api: z.literal("opencode"),
   model: z.string().trim().min(1),
-  reasoningEffort: z.enum(["low", "high", "max"]),
+  reasoningEffort: z.enum(OPENCODE_REASONING_EFFORTS),
   transcript: z.literal("youtube-timedtext-v1"),
   promptVersion: z.literal("adr-0017-v1"),
   language: z.literal("ko"),
@@ -49,7 +57,7 @@ export function openCodeGenerationProfile(
 
 // Gemini 모델은 ADR-0041까지 저장된 프로필과 호환해야 해서 기존 모양을 유지해요.
 export function generationProfile(model: string) {
-  if (!model.startsWith("gemini-")) return openCodeGenerationProfile(model);
+  if (!isAgenticVideoModel(model)) return openCodeGenerationProfile(model);
   const settings = generationSettingsSchema.parse({ model });
   return {
     model: settings.model,

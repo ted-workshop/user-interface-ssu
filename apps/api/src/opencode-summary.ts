@@ -11,13 +11,18 @@ const defaultEndpoint =
   "https://opencode.ai/inference/go/openai/v1/chat/completions";
 export const OPENCODE_DEFAULT_MODEL = "gpt-6-luna";
 export const OPENCODE_DEFAULT_REASONING_EFFORT = "high" as const;
+export const OPENCODE_REASONING_EFFORTS = ["low", "high", "max"] as const;
+export type OpenCodeReasoningEffort =
+  (typeof OPENCODE_REASONING_EFFORTS)[number];
 const defaultModel = OPENCODE_DEFAULT_MODEL;
 const maxOutputTokens = 32_000;
 
 export const openCodeSummaryConfigSchema = z.object({
   apiKey: z.string().trim().min(1),
   model: z.string().trim().min(1).default(defaultModel),
-  reasoningEffort: z.enum(["low", "high", "max"]).default("high"),
+  reasoningEffort: z
+    .enum(OPENCODE_REASONING_EFFORTS)
+    .default(OPENCODE_DEFAULT_REASONING_EFFORT),
   timeoutMs: z.number().int().min(1_000).max(600_000).default(600_000),
   endpoint: z.string().url().default(defaultEndpoint),
 });
@@ -67,53 +72,59 @@ async function requestReport(
 ) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), settings.timeoutMs);
-  let response: Response;
   try {
-    response = await fetch(settings.endpoint, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${settings.apiKey}`,
-        "content-type": "application/json",
-        // Go 라우팅·프롬프트 캐시가 대화를 구분할 수 있게 요청마다 세션 ID를 보내요.
-        "x-opencode-session": `qletter-${video.videoId}-${crypto.randomUUID()}`,
-      },
-      body: JSON.stringify({
-        model: settings.model,
-        reasoning_effort: settings.reasoningEffort,
-        max_tokens: maxOutputTokens,
-        messages: [
-          { role: "system", content: systemPrompt() },
-          { role: "user", content: userPrompt(video, transcript) },
-        ],
-      }),
-      signal: controller.signal,
-    });
-  } catch {
-    throw controller.signal.aborted
-      ? new SummaryError("timeout")
-      : new SummaryError("temporary");
-  } finally {
-    clearTimeout(timer);
-  }
-  if (!response.ok) {
-    const status = response.status;
-    const reason =
-      status === 401 || status === 403
-        ? "configuration"
-        : status === 429
-          ? "quota"
-          : status >= 500
-            ? "temporary"
-            : "provider_rejected";
-    throw new SummaryError(reason, status);
-  }
-  try {
-    const parsed = reportResponseSchema.safeParse(await response.json());
+    let response: Response;
+    try {
+      response = await fetch(settings.endpoint, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${settings.apiKey}`,
+          "content-type": "application/json",
+          // Go 라우팅·프롬프트 캐시가 대화를 구분할 수 있게 요청마다 세션 ID를 보내요.
+          "x-opencode-session": `qletter-${video.videoId}-${crypto.randomUUID()}`,
+        },
+        body: JSON.stringify({
+          model: settings.model,
+          reasoning_effort: settings.reasoningEffort,
+          max_tokens: maxOutputTokens,
+          messages: [
+            { role: "system", content: systemPrompt() },
+            { role: "user", content: userPrompt(video, transcript) },
+          ],
+        }),
+        signal: controller.signal,
+      });
+    } catch {
+      throw controller.signal.aborted
+        ? new SummaryError("timeout")
+        : new SummaryError("temporary");
+    }
+    if (!response.ok) {
+      const status = response.status;
+      const reason =
+        status === 401 || status === 403
+          ? "configuration"
+          : status === 429
+            ? "quota"
+            : status >= 500
+              ? "temporary"
+              : "provider_rejected";
+      throw new SummaryError(reason, status);
+    }
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      // 응답 헤더를 받은 뒤 본문을 읽는 동안에도 같은 제한 시간을 적용해요.
+      throw controller.signal.aborted
+        ? new SummaryError("timeout")
+        : new SummaryError("invalid_response");
+    }
+    const parsed = reportResponseSchema.safeParse(payload);
     if (!parsed.success) throw new SummaryError("invalid_response");
     return parsed.data;
-  } catch (error) {
-    if (error instanceof SummaryError) throw error;
-    throw new SummaryError("invalid_response");
+  } finally {
+    clearTimeout(timer);
   }
 }
 

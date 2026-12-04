@@ -275,6 +275,64 @@ describe("D1 영속 분석 실행", () => {
     });
   });
 
+  test("OpenCode 생성이 503이면 Gemini로 폴백하지 않아요", async () => {
+    io.transcript = vi.fn(async () => ({
+      videoId,
+      language: "ko",
+      kind: "asr" as const,
+      segments: [{ startSeconds: 1, durationSeconds: 2, text: "첫 발화" }],
+      text: "[00:01] 첫 발화",
+    })) as unknown as JobProviders["transcript"];
+    io.generateFromTranscript = vi.fn(async () => {
+      throw new SummaryError("temporary", 503);
+    }) as unknown as JobProviders["generateFromTranscript"];
+    const request = await enqueueAnalysis(
+      env.DB,
+      { userId: "a", url, model: OPENCODE_DEFAULT_MODEL },
+      now,
+    );
+    await run();
+    expect(io.generate).not.toHaveBeenCalled();
+    expect(await readRequest(request.id)).toMatchObject({
+      status: "failed",
+      failureCode: "temporary",
+      retryable: true,
+    });
+  });
+
+  test("자막 폴백에 Gemini 키가 없으면 configuration으로 실패해요", async () => {
+    const request = await enqueueAnalysis(
+      env.DB,
+      { userId: "a", url, model: OPENCODE_DEFAULT_MODEL },
+      now,
+    );
+    await runBackgroundJobs({ ...env, GEMINI_API_KEY: "" }, io);
+    expect(io.generate).not.toHaveBeenCalled();
+    expect(await readRequest(request.id)).toMatchObject({
+      status: "failed",
+      failureCode: "configuration",
+    });
+  });
+
+  test("폴백 Gemini 응답의 모델 이름이 없으면 GEMINI_MODEL로 기록해요", async () => {
+    io.generate = vi.fn(async () => ({
+      ...result,
+      model: null,
+    })) as unknown as JobProviders["generate"];
+    const request = await enqueueAnalysis(
+      env.DB,
+      { userId: "a", url, model: OPENCODE_DEFAULT_MODEL },
+      now,
+    );
+    await run();
+    expect(await readRequest(request.id)).toMatchObject({
+      status: "completed",
+    });
+    expect(await sql("SELECT model FROM reports").first("model")).toBe(
+      env.GEMINI_MODEL,
+    );
+  });
+
   test("scheduled 핸들러가 실제 메타데이터·Gemini SDK를 거쳐 응답 fixture를 D1 보고서로 저장해요", async () => {
     now = Math.floor(Date.now() / 1_000);
     const request = await enqueue();

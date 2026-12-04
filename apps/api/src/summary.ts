@@ -7,6 +7,10 @@ const agenticVideoModels = new Set([
   "gemini-3.7-flash",
 ]);
 
+export function isAgenticVideoModel(model: string) {
+  return agenticVideoModels.has(model);
+}
+
 export const summaryConfigSchema = z.object({
   apiKey: z.string().trim().min(1),
   model: z.string().refine((model) => agenticVideoModels.has(model)),

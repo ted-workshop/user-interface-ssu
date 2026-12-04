@@ -164,6 +164,29 @@ test("API 키가 없으면 요청하지 않고 configuration으로 실패해요"
   expect(network).not.toHaveBeenCalled();
 });
 
+test("응답 본문을 읽는 동안 제한 시간을 넘기면 timeout으로 남겨요", async () => {
+  vi.useFakeTimers();
+  network.mockImplementation((_input, init) =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    } as Response),
+  );
+  const pending = generateReportFromTranscript(
+    { ...settings, timeoutMs: 1_000 },
+    video,
+    transcript,
+  ).catch((error: unknown) => error);
+  await vi.runAllTimersAsync();
+  expect(await pending).toMatchObject({ reason: "timeout" });
+});
+
 test("제한 시간을 넘기면 timeout으로 남겨요", async () => {
   vi.useFakeTimers();
   network.mockImplementation(

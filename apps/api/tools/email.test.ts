@@ -201,7 +201,8 @@ describe("메일 검증 명령", () => {
       to: settings.testRecipient,
       deliveryId: prepared.deliveryId,
     });
-    expect((await stat(messagePath)).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32")
+      expect((await stat(messagePath)).mode & 0o777).toBe(0o600);
     await writeFile(
       join(prepared.directory, `${prepared.deliveryId}.attempt.json`),
       JSON.stringify({ state: "started" }),
@@ -244,7 +245,8 @@ describe("메일 검증 명령", () => {
       state: "accepted",
       messageId,
     });
-    expect((await stat(attemptPath)).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32")
+      expect((await stat(attemptPath)).mode & 0o777).toBe(0o600);
     expect(await Bun.file(`${attemptPath}.tmp`).exists()).toBe(false);
     await expect(
       runEmailCommand(["send", deliveryId], directory),

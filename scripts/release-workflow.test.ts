@@ -55,9 +55,13 @@ function runWorkflow(
 ) {
   const directory = mkdtempSync(join(tmpdir(), "qletter-deploy-workflow-"));
   directories.push(directory);
-  for (const name of ["scripts", "apps/api", "bin"])
+  for (const name of ["scripts", "apps/api/src", "bin"])
     mkdirSync(join(directory, name), { recursive: true });
-  for (const file of ["scripts/release.ts", "apps/api/wrangler.jsonc"])
+  for (const file of [
+    "scripts/release.ts",
+    "apps/api/wrangler.jsonc",
+    "apps/api/src/summary-models.ts",
+  ])
     copyFileSync(join(import.meta.dir, "..", file), join(directory, file));
   const trace = join(directory, "calls.jsonl");
   writeFileSync(trace, "");
@@ -76,7 +80,8 @@ const call = { operation, dryRun: args.includes("--dry-run") };
 if (operation === "deploy" && !call.dryRun) {
   const path = args[args.indexOf("--secrets-file") + 1];
   call.secrets = JSON.parse(readFileSync(path, "utf8"));
-  call.mode = statSync(path).mode & 0o777;
+  if (process.platform !== "win32")
+    call.mode = statSync(path).mode & 0o777;
 }
 appendFileSync(process.env.QLETTER_TEST_TRACE, JSON.stringify(call) + "\\n");
 if (operation === "deploy" && !call.dryRun && process.env.QLETTER_TEST_DEPLOY_FAIL === "1") process.exit(1);
@@ -147,7 +152,12 @@ test("워크플로 Bash가 테스트 설정을 전달하고 임시 Secret 파일
   expect(result.calls).toEqual([
     { operation: "deploy", dryRun: true },
     { operation: "d1", dryRun: false },
-    { operation: "deploy", dryRun: false, secrets: credentials, mode: 0o600 },
+    {
+      operation: "deploy",
+      dryRun: false,
+      secrets: credentials,
+      ...(process.platform === "win32" ? {} : { mode: 0o600 }),
+    },
   ]);
   const config = await Bun.file(
     join(result.directory, "apps/api/wrangler.deploy.json"),

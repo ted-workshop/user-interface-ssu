@@ -173,7 +173,11 @@ async function runAnalysis(env: Env, io: JobProviders) {
     }
   } catch (error) {
     const { code, usage } = generationFailure(error);
-    await failAnalysis(env.DB, claim, code, io.now(), usage);
+    const diagnostic =
+      error instanceof SummaryError
+        ? { providerReason: error.reason, providerStatus: error.httpStatus }
+        : undefined;
+    await failAnalysis(env.DB, claim, code, io.now(), usage, diagnostic);
     return;
   }
   // 공급자 성공 후 DB 오류는 공급자 실패로 덮어쓰거나 재호출하지 않아요.

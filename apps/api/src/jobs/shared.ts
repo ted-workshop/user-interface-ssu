@@ -41,6 +41,7 @@ export function jobLog(
   event: string,
   attempt: number,
   failureCode: string | null = null,
+  diagnostic?: { providerReason: string; providerStatus: number | null },
 ) {
   // 본문·주소·공급자 원문·비밀값은 로그에 포함하지 않아요.
   console.info(
@@ -50,6 +51,7 @@ export function jobLog(
       jobId: id,
       attempt,
       failureCode,
+      ...(diagnostic ?? {}),
     }),
   );
 }

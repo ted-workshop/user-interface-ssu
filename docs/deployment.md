@@ -110,6 +110,8 @@ R2 state에는 S3 lockfile을 사용하고 API 배포와 인프라 적용은 같
 GitHub Secret·Variable을 바꾸면 다음 수동 배포부터 Worker에 전달돼요. GitHub 값 등록만으로 실행 중인 Worker가 바뀌지는 않아요.
 health 성공은 실제 Gmail 인증·메일 수신·Gemini 영상 요약의 증거가 아니에요.
 
+배포 전 검사는 `GEMINI_MODEL`이 API의 Agentic 영상 지원 목록에 있는지도 확인해요. 지원하지 않는 모델은 원격 migration이나 Worker 배포 전에 실패해요. 이 검사는 설정 오타·모델 불일치를 막으며 운영 Variable을 자동으로 바꾸지는 않아요.
+
 DB 변경은 이전 Worker도 사용할 수 있도록 작성해요. migration 성공 뒤 배포가 실패해도 DB를 자동으로 되돌리지 않아요.
 이전 SHA 재배포 역시 DB를 되돌리지 않으므로 해당 스키마와 코드의 호환성을 확인해요.
 배포·인프라 workflow는 실행 중인 다른 배포를 자동 취소하지 않아요.

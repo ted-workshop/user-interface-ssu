@@ -1,5 +1,10 @@
 import { runAuthMail } from "../auth-mail";
 import { EmailError, sendEmail } from "../email";
+import {
+  generateReportFromTranscript,
+  OPENCODE_DEFAULT_MODEL,
+  openCodeSummaryConfigSchema,
+} from "../opencode-summary";
 import { renderReportEmail } from "../report-mail";
 import {
   generateReport,
@@ -7,6 +12,7 @@ import {
   SummaryError,
   summaryConfigSchema,
 } from "../summary";
+import { getTranscript, TranscriptError } from "../transcript";
 import { ChannelFetchError, fetchChannelVideos } from "../youtube-videos";
 import {
   claimAnalysis,
@@ -14,6 +20,7 @@ import {
   failAnalysis,
   getAnalysisJob,
   markAnalysisDispatched,
+  type OpenCodeGenerationProfile,
   parseGenerationProfile,
   recoverAnalysis,
 } from "./analysis";
@@ -44,6 +51,8 @@ import { unixNow } from "./shared";
 
 export type JobProviders = {
   metadata: typeof getVideoMetadata;
+  transcript: typeof getTranscript;
+  generateFromTranscript: typeof generateReportFromTranscript;
   generate: typeof generateReport;
   send: typeof sendEmail;
   // 채널 확인 테스트는 외부 호출 대신 fixture를 넣어요.
@@ -52,6 +61,8 @@ export type JobProviders = {
 };
 const providers: JobProviders = {
   metadata: getVideoMetadata,
+  transcript: getTranscript,
+  generateFromTranscript: generateReportFromTranscript,
   generate: generateReport,
   send: sendEmail,
   listVideos: fetchChannelVideos,
@@ -87,17 +98,47 @@ async function runAnalysis(env: Env, io: JobProviders) {
   const job = await getAnalysisJob(env.DB, claim.id);
 
   let metadata: Awaited<ReturnType<typeof getVideoMetadata>>;
-  let model: string;
+  let profile: Awaited<ReturnType<typeof parseGenerationProfile>>;
+  let plan: GenerationPlan;
   try {
-    const config = await parseGenerationProfile(
+    profile = await parseGenerationProfile(
       job.generationConfigJson,
       job.generationKey,
     );
-    model = config.model;
-    if (!env.GEMINI_API_KEY?.trim()) throw new SummaryError("configuration");
     metadata = await io.metadata(
       `https://www.youtube.com/watch?v=${job.videoId}`,
     );
+    if (profile.api === "interactions") {
+      plan = { kind: "gemini", settings: geminiSettings(env, profile.model) };
+    } else {
+      const apiKey = env.OPENCODE_API_KEY?.trim();
+      if (!apiKey) throw new SummaryError("configuration");
+      try {
+        plan = {
+          kind: "opencode",
+          apiKey,
+          transcript: await io.transcript(metadata.videoId),
+          profile,
+        };
+      } catch (error) {
+        // 자막 실패는 영상·네트워크 상태만 남기고 자막 본문은 로그에 넣지 않아요.
+        console.info(
+          JSON.stringify({
+            event: "analysis.transcript_fallback",
+            jobId: claim.id,
+            videoId: metadata.videoId,
+            reason: error instanceof TranscriptError ? error.reason : "unknown",
+            httpStatus:
+              error instanceof TranscriptError ? error.httpStatus : null,
+          }),
+        );
+        // 폴백 설정은 dispatch 전에 확인해, 공급자를 호출하지 않은 작업을 결과 불명으로 남기지 않아요.
+        plan = {
+          kind: "gemini",
+          settings: geminiSettings(env, env.GEMINI_MODEL),
+        };
+      }
+    }
   } catch (error) {
     await failAnalysis(
       env.DB,
@@ -107,13 +148,29 @@ async function runAnalysis(env: Env, io: JobProviders) {
     );
     return;
   }
+  // 자막 조회는 공급자 호출이 아니므로 dispatch 표시와 660초 실행권을 쓰기 전에 끝내요.
   if (!(await markAnalysisDispatched(env.DB, claim, io.now()))) return;
-  let report: Awaited<ReturnType<typeof generateReport>>;
+  let report:
+    | Awaited<ReturnType<typeof generateReport>>
+    | Awaited<ReturnType<typeof generateReportFromTranscript>>;
+  let defaultModel: string;
   try {
-    report = await io.generate(
-      { apiKey: env.GEMINI_API_KEY, model, timeoutMs: 600_000 },
-      metadata,
-    );
+    if (plan.kind === "gemini") {
+      defaultModel = plan.settings.model;
+      report = await io.generate(plan.settings, metadata);
+    } else {
+      defaultModel = plan.profile.model;
+      report = await io.generateFromTranscript(
+        {
+          apiKey: plan.apiKey,
+          model: plan.profile.model,
+          reasoningEffort: plan.profile.reasoningEffort,
+          timeoutMs: plan.profile.timeoutMs,
+        },
+        metadata,
+        plan.transcript,
+      );
+    }
   } catch (error) {
     const { code, usage } = generationFailure(error);
     await failAnalysis(env.DB, claim, code, io.now(), usage);
@@ -128,10 +185,28 @@ async function runAnalysis(env: Env, io: JobProviders) {
       title: metadata.title,
       channel: metadata.channel,
       channelUrl: metadata.channelUrl,
-      model: report.model ?? model,
+      model: report.model ?? defaultModel,
     },
     io.now(),
   );
+}
+
+type GenerationPlan =
+  | { kind: "gemini"; settings: ReturnType<typeof geminiSettings> }
+  | {
+      kind: "opencode";
+      apiKey: string;
+      transcript: Awaited<ReturnType<typeof getTranscript>>;
+      profile: OpenCodeGenerationProfile;
+    };
+
+function geminiSettings(env: Env, model: string) {
+  const settings = summaryConfigSchema.safeParse({
+    apiKey: env.GEMINI_API_KEY,
+    model,
+  });
+  if (!settings.success) throw new SummaryError("configuration");
+  return settings.data;
 }
 
 function generationFailure(error: unknown) {
@@ -202,9 +277,8 @@ async function runDelivery(env: Env, io: JobProviders) {
 async function runChannelCheck(env: Env, io: JobProviders) {
   const claim = await claimChannelCheck(env.DB, io.now());
   if (!claim) return;
-  const config = summaryConfigSchema.safeParse({
-    apiKey: env.GEMINI_API_KEY,
-    model: env.GEMINI_MODEL,
+  const config = openCodeSummaryConfigSchema.safeParse({
+    apiKey: env.OPENCODE_API_KEY,
   });
   if (!config.success) {
     await failChannelCheck(env.DB, claim, "configuration", io.now());
@@ -242,7 +316,7 @@ async function runChannelCheck(env: Env, io: JobProviders) {
           claim,
           target,
           videos,
-          config.data.model,
+          OPENCODE_DEFAULT_MODEL,
           budget,
           io.now(),
         );

@@ -10,7 +10,7 @@ import {
   failDelivery,
   markDeliveryDispatched,
 } from "../src/jobs/delivery";
-import { runBackgroundJobs } from "../src/jobs/runner";
+import { type JobProviders, runBackgroundJobs } from "../src/jobs/runner";
 import { hashPassword } from "../src/password";
 
 const now = 1_800_000_000;
@@ -98,6 +98,11 @@ const runJobs = (at: number) =>
       metadataSource: "https://www.youtube.com/oembed",
       ...metadataByVideo[new URL(url).searchParams.get("v") ?? ""],
     }),
+    transcript: (async () => {
+      throw new Error("테스트에서는 자막을 받아오지 않아요.");
+    }) as unknown as JobProviders["transcript"],
+    generateFromTranscript:
+      vi.fn() as unknown as JobProviders["generateFromTranscript"],
     generate: async () => ({
       markdown: "검사 보고서 본문",
       model,

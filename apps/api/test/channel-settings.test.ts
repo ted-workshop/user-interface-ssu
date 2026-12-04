@@ -12,7 +12,7 @@ import {
   markAnalysisDispatched,
 } from "../src/jobs/analysis";
 import { claimDelivery, enqueueDelivery } from "../src/jobs/delivery";
-import { runBackgroundJobs } from "../src/jobs/runner";
+import { type JobProviders, runBackgroundJobs } from "../src/jobs/runner";
 
 const now = 1_800_000_000;
 const owner = "11111111-1111-4111-8111-111111111111";
@@ -784,6 +784,11 @@ test.each(["channel", "recipient"])(
           channelUrl: `https://www.youtube.com/channel/${youtubeId}`,
           metadataSource: "https://www.youtube.com/oembed",
         }),
+        transcript: (async () => {
+          throw new Error("테스트에서는 자막을 받아오지 않아요.");
+        }) as unknown as JobProviders["transcript"],
+        generateFromTranscript:
+          vi.fn() as unknown as JobProviders["generateFromTranscript"],
         generate: async () => ({
           markdown: "보존할 리포트",
           model: "gemini-3.6-flash",

@@ -70,6 +70,11 @@ function providers(
       channelUrl: `https://www.youtube.com/channel/${youtubeId}`,
       metadataSource: "https://www.youtube.com/oembed",
     })) as unknown as typeof getVideoMetadata,
+    transcript: (async () => {
+      throw new Error("테스트에서는 자막을 받아오지 않아요.");
+    }) as unknown as JobProviders["transcript"],
+    generateFromTranscript:
+      vi.fn() as unknown as JobProviders["generateFromTranscript"],
     generate: vi.fn(async () => ({
       markdown: "검사 보고서",
       model: settings.GEMINI_MODEL,
@@ -970,7 +975,7 @@ test("공급자 설정이 빠지면 확인 작업을 실패로 끝내고 다음 
   await seedAutomation();
   expect((await call("POST", "/channel-checks", {})).status).toBe(202);
   const io = providers([]);
-  await runBackgroundJobs({ ...settings, GEMINI_MODEL: "unsupported" }, io);
+  await runBackgroundJobs({ ...settings, OPENCODE_API_KEY: "" }, io);
   const check = await latestCheck();
   if (!check) throw new Error("확인 작업이 없어요.");
   expect(check).toMatchObject({

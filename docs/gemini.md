@@ -6,6 +6,14 @@
 2026-11-07 로컬 CLI에서 현재 Interactions·Agentic 설정으로 공개 영상 한 편의 한국어 리포트 생성이 한 번의 요청으로 성공했어요.
 배포된 Worker의 공급자 호출, 영상 전체의 시간 링크 대조, Shorts·종료 라이브·긴 영상과 Android 화면 연결은 아직 검증하지 못했어요.
 
+## 2026-12-04 자막 우선 + Gemini 폴백
+
+기본 생성 경로를 YouTube 자막 + OpenCode Go `gpt-6-luna`(추론 `high`)로 바꿨어요.
+자막이 없거나 플레이어·자막 요청이 실패하면 같은 분석 작업에서 Gemini Interactions로 폴백해요.
+OpenCode 생성 자체가 실패한 경우에는 중복 호출과 결과 불명을 피하려고 폴백하지 않아요.
+접수 가능 여부와 채널 자동화는 `OPENCODE_API_KEY`로 판단하고, `GEMINI_API_KEY`·`GEMINI_MODEL`은 폴백에만 써요.
+자막 경로·측정·위험은 [ADR-0058](decisions/0058-youtube-captions-llm-v2.md)에 있어요.
+
 ## 현재 설정
 
 검증 모델은 `gemini-3.6-flash`, 기본 시간 제한은 600초예요.

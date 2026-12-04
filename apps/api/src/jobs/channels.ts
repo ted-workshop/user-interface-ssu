@@ -1,3 +1,4 @@
+import { openCodeSummaryConfigSchema } from "../opencode-summary";
 import type {
   ChannelCheckClaim,
   ChannelCheckResultRow,
@@ -5,7 +6,6 @@ import type {
   ChannelCheckTargetRow,
   IdRow,
 } from "../rows";
-import { summaryConfigSchema } from "../summary";
 import type { ChannelVideo } from "../youtube-videos";
 import { DAILY_ADMISSION_LIMIT, enqueueAnalysis } from "./analysis";
 import { checkLog, JobError, statement, unixNow } from "./shared";
@@ -37,9 +37,8 @@ const checkedTarget = `SELECT ${targetColumns}
 export function automationConfigured(env: Env) {
   return (
     Boolean(env.YOUTUBE_API_KEY?.trim()) &&
-    summaryConfigSchema.safeParse({
-      apiKey: env.GEMINI_API_KEY,
-      model: env.GEMINI_MODEL,
+    openCodeSummaryConfigSchema.safeParse({
+      apiKey: env.OPENCODE_API_KEY,
     }).success
   );
 }
@@ -354,7 +353,7 @@ export async function storeBaseline(
 }
 
 // 두 번째 확인부터는 처음 본 영상과 접수 전에 중단된 관측만 기존 분석 흐름에 연결해요.
-// 한 확인에서 접수하는 수를 제한해 무료 Workers 요청 한도와 Gemini 사용량을 함께 지켜요.
+// 한 확인에서 접수하는 수를 제한해 무료 Workers 요청 한도와 요약 공급자 사용량을 함께 지켜요.
 export async function storeNewVideos(
   db: D1Database,
   claim: ChannelCheckClaim,

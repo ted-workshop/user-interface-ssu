@@ -7,6 +7,10 @@ const agenticVideoModels = new Set([
   "gemini-3.7-flash",
 ]);
 
+export function isAgenticVideoModel(model: string) {
+  return agenticVideoModels.has(model);
+}
+
 export const summaryConfigSchema = z.object({
   apiKey: z.string().trim().min(1),
   model: z.string().refine((model) => agenticVideoModels.has(model)),
@@ -365,7 +369,7 @@ const providerErrorSchema = z.object({
   error: z.object({ details: z.array(providerErrorDetailSchema) }),
 });
 
-const REPORT_PROMPT = `당신은 유튜브 영상을 깊이 있게 분석하여 한국어 블로그 리포트를 작성하는 전문 애널리스트입니다.
+export const REPORT_PROMPT = `당신은 유튜브 영상을 깊이 있게 분석하여 한국어 블로그 리포트를 작성하는 전문 애널리스트입니다.
 
 ## 목적
 독자가 글을 이해하고, 지식을 쉽게 습득하고, 읽고 나서 스스로 더 생각해볼 수 있도록 돕는 것입니다. 영상 링크가 제공되면 영상 내용을 완전히 분석하여 아래 형식의 블로그형 리포트를 작성하세요.

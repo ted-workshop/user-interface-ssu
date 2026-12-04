@@ -1,5 +1,15 @@
+import { z } from "zod";
+import {
+  OPENCODE_DEFAULT_REASONING_EFFORT,
+  OPENCODE_REASONING_EFFORTS,
+} from "../opencode-summary";
 import type { AnalysisJobRow, ExpiredRunRow, IdRow, RequestRow } from "../rows";
-import { parseYouTubeUrl, SummaryError, summaryConfigSchema } from "../summary";
+import {
+  isAgenticVideoModel,
+  parseYouTubeUrl,
+  SummaryError,
+  summaryConfigSchema,
+} from "../summary";
 import {
   ANALYSIS_LEASE_SECONDS,
   type JobClaim,
@@ -16,8 +26,38 @@ const generationSettingsSchema = summaryConfigSchema.omit({ apiKey: true });
 // 직접 요약과 채널 자동 접수가 함께 쓰는 계정별 UTC 하루 새 실행 상한이에요.
 export const DAILY_ADMISSION_LIMIT = 20;
 
+const openCodeGenerationProfileSchema = z.object({
+  api: z.literal("opencode"),
+  model: z.string().trim().min(1),
+  reasoningEffort: z.enum(OPENCODE_REASONING_EFFORTS),
+  transcript: z.literal("youtube-timedtext-v1"),
+  promptVersion: z.literal("adr-0017-v1"),
+  language: z.literal("ko"),
+  timeoutMs: z.number().int().min(1_000).max(600_000),
+});
+export type OpenCodeGenerationProfile = z.infer<
+  typeof openCodeGenerationProfileSchema
+>;
+
 // 호출부가 임의 프롬프트를 공통 보고서에 섞지 못하게 현재 생성 설정만 식별해요.
+export function openCodeGenerationProfile(
+  model: string,
+  reasoningEffort: OpenCodeGenerationProfile["reasoningEffort"] = OPENCODE_DEFAULT_REASONING_EFFORT,
+): OpenCodeGenerationProfile {
+  return {
+    api: "opencode",
+    model,
+    reasoningEffort,
+    transcript: "youtube-timedtext-v1",
+    promptVersion: "adr-0017-v1",
+    language: "ko",
+    timeoutMs: 600_000,
+  };
+}
+
+// Gemini 모델은 ADR-0041까지 저장된 프로필과 호환해야 해서 기존 모양을 유지해요.
 export function generationProfile(model: string) {
+  if (!isAgenticVideoModel(model)) return openCodeGenerationProfile(model);
   const settings = generationSettingsSchema.parse({ model });
   return {
     model: settings.model,
@@ -30,12 +70,36 @@ export function generationProfile(model: string) {
     sdkRetries: "default",
   } as const;
 }
+export type GenerationProfile =
+  | ReturnType<typeof generationProfile>
+  | OpenCodeGenerationProfile;
 
 export async function parseGenerationProfile(configJson: string, key: string) {
-  const settings = generationSettingsSchema.parse(JSON.parse(configJson));
-  const profile = generationProfile(settings.model);
-  if (JSON.stringify(profile) !== configJson)
-    throw new SummaryError("configuration");
+  const raw: unknown = JSON.parse(configJson);
+  let profile: GenerationProfile;
+  if (
+    typeof raw === "object" &&
+    raw !== null &&
+    "api" in raw &&
+    raw.api === "opencode"
+  ) {
+    const parsed = openCodeGenerationProfileSchema.safeParse(raw);
+    if (!parsed.success) throw new SummaryError("configuration");
+    const expected = openCodeGenerationProfile(
+      parsed.data.model,
+      parsed.data.reasoningEffort,
+    );
+    if (JSON.stringify(expected) !== configJson)
+      throw new SummaryError("configuration");
+    profile = parsed.data;
+  } else {
+    const settings = generationSettingsSchema.safeParse(raw);
+    if (!settings.success) throw new SummaryError("configuration");
+    const expected = generationProfile(settings.data.model);
+    if (JSON.stringify(expected) !== configJson)
+      throw new SummaryError("configuration");
+    profile = expected;
+  }
   if ((await generationKey(configJson)) !== key)
     throw new SummaryError("configuration");
   return profile;

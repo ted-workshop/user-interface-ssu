@@ -65,7 +65,7 @@
 | [ADR-0055](0055-android-video-thumbnails.md) | 리포트 목록에 YouTube 영상 썸네일을 보여 줘요 | 확정 | 2026-12-01 |
 | [ADR-0056](0056-android-collection-add-reports.md) | 모음 상세에서 리포트를 추가하고 새 모음 버튼을 제목 줄로 옮겨요 | 확정 | 2026-12-01 |
 | [ADR-0057](0057-android-device-coverage.md) | 공통 기기 검사에서 모음·댓글 회귀와 검사 누락을 확인해요 | 확정 | 2026-12-01 |
-| [ADR-0058](0058-youtube-captions-llm-poc.md) | YouTube 자막과 GPT-6 Luna로 Gemini 503 우회를 검토해요 | 제안 | 2026-12-04 |
+| [ADR-0058](0058-youtube-captions-llm-v2.md) | 자막 우선 요약 v2와 Gemini 폴백을 도입해요 | 확정 | 2026-12-04 |
 
 상태는 채택 여부를 뜻해요. 구현·배포·실제 사용 검증 여부는 각 기록에서 따로 확인해요.
 

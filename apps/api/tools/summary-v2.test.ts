@@ -5,7 +5,7 @@ import { join } from "node:path";
 import * as opencode from "../src/opencode-summary";
 import * as summary from "../src/summary";
 import * as transcript from "../src/transcript";
-import { runSummaryPocCommand } from "./summary-poc";
+import { runSummaryV2Command } from "./summary-v2";
 
 const url = "https://www.youtube.com/watch?v=PRNldZmsNHM";
 const video = {
@@ -76,7 +76,7 @@ async function setup() {
 
 test("자막과 리포트를 키 없이 0600 권한의 기록으로 남겨요", async () => {
   const directory = await setup();
-  const result = await runSummaryPocCommand([url, "sample"], directory);
+  const result = await runSummaryV2Command([url, "sample"], directory);
 
   expect(result.state).toBe("generated");
   const path = join(directory, "sample.json");
@@ -104,7 +104,7 @@ test("자막을 받아오지 못하면 생성을 호출하지 않고 실패 기�
   readTranscript.mockRejectedValue(
     new transcript.TranscriptError("no_captions"),
   );
-  const result = await runSummaryPocCommand([url, "no-captions"], directory);
+  const result = await runSummaryV2Command([url, "no-captions"], directory);
 
   expect(result.state).toBe("failed");
   expect(generate).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ test("중단된 기록이 있으면 덮어쓰지 않아요", async () => {
   const previous = JSON.stringify({ state: "started" });
   await writeFile(join(directory, "interrupted.json"), previous);
   await expect(
-    runSummaryPocCommand([url, "interrupted"], directory),
+    runSummaryV2Command([url, "interrupted"], directory),
   ).rejects.toMatchObject({ code: "EEXIST" });
   expect(await readFile(join(directory, "interrupted.json"), "utf8")).toBe(
     previous,

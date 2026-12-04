@@ -1,10 +1,10 @@
-# ADR-0058: YouTube 자막과 GPT-6 Luna로 Gemini 503을 우회하는 PoC를 검토해요
+# ADR-0058: 자막 우선 요약 v2와 Gemini 폴백을 도입해요
 
 - 상태: 확정
 - 작성일: 2026-12-04
-- 확정일과 근거: 2026-12-04 사용자가 "Gemini fallback으로 하고, default는 OpenCode Go GPT Luna high로 하고, GitHub Secret에 키를 넣고 PR을 올려 달라"고 요청했어요. PoC 결과를 검토한 뒤 운영 경로 전환을 승인한 것으로 봐요.
+- 확정일과 근거: 2026-12-04 사용자가 "Gemini fallback으로 하고, default는 OpenCode Go GPT Luna high로 하고, GitHub Secret에 키를 넣고 PR을 올려 달라"고 요청했어요. v2 검증 결과를 검토한 뒤 운영 경로 전환을 승인한 것으로 봐요.
 - 관련 기록: [ADR-0017](0017-report-generation-parity.md), [ADR-0024](0024-direct-summary-http.md), [ADR-0032](0032-gemini-single-call.md), [ADR-0035](0035-worker-provider-call-paths.md), [ADR-0041](0041-gemini-503-backoff.md)
-- 구현·검증 상태: PoC 코드와 회귀 검사를 로컬에 구현했고 `mise run api:check`를 통과했어요. 로컬에서 실제 한국어 영상 2편으로 생성 6회를 마쳤어요(GPT-6 Luna 2회, 비교용 DeepSeek 4회). 배포 Worker·운영 키·YouTube 약관 검토는 하지 않았어요.
+- 구현·검증 상태: 요약 v2 코드와 회귀 검사를 로컬에 구현했고 `mise run api:check`를 통과했어요. 로컬에서 실제 한국어 영상 2편으로 생성 6회를 마쳤어요(GPT-6 Luna 2회, 비교용 DeepSeek 4회). 배포 Worker·운영 키·YouTube 약관 검토는 하지 않았어요.
 
 ## 문제와 현재 상태
 
@@ -15,11 +15,11 @@
 
 Gemini에 영상을 보내는 대신, 영상에 자막이 있으면 자막 텍스트를 근거로 리포트를 만들 수 있어요.
 자막은 영상 프레임·오디오를 다시 해석하지 않아 입력이 작고, 발화 시각이 남아 타임스탬프 링크를 만들기 쉬워요.
-이 기록은 Gemini 호출을 바로 바꾸지 않고, 자막 + GPT-6 Luna 경로의 품질·시간·비용·위험을 먼저 확인하는 PoC예요.
+이 기록은 Gemini 호출을 바로 바꾸지 않고, 자막 + GPT-6 Luna 경로의 품질·시간·비용·위험을 먼저 확인한 요약 v2예요.
 
 ## 결정 또는 제안
 
-다음 구성으로 PoC를 구현했어요. 운영 실행기(`runBackgroundJobs`)와 HTTP 경로는 아직 바꾸지 않았어요.
+다음 구성으로 요약 v2를 구현했어요. 운영 실행기(`runBackgroundJobs`)와 HTTP 경로는 아직 바꾸지 않았어요.
 
 - `apps/api/src/transcript.ts`: YouTube Innertube 플레이어 응답에서 자막 트랙을 고르고 `timedtext` JSON3를 받아와요.
   한국어 직접 작성 자막 → 한국어 자동 자막 → 영어 → 나머지 순으로 고르고, 발화를 20초 남짓한 구간으로 묶어
@@ -28,8 +28,8 @@ Gemini에 영상을 보내는 대신, 영상에 자막이 있으면 자막 텍�
   OpenCode Go의 OpenAI 호환 엔드포인트(`/inference/go/openai/v1/chat/completions`)로 보내요.
   모델은 `gpt-6-luna`, 추론 강도는 `high`, 출력 상한은 32,000토큰이에요.
   응답 모양은 기존 `generateReport`와 같아 실행기가 그대로 저장할 수 있어요.
-- `apps/api/tools/summary-poc.ts`: URL과 실행 ID를 받아 메타데이터·자막·리포트를
-  `.artifacts/opencode/<runId>.json`에 키 없이 남겨요. `bun run summary:poc`으로 실행해요.
+- `apps/api/tools/summary-v2.ts`: URL과 실행 ID를 받아 메타데이터·자막·리포트를
+  `.artifacts/opencode/<runId>.json`에 키 없이 남겨요. `bun run summary:v2`로 실행해요.
 
 운영 전환은 다음처럼 정했어요.
 
@@ -49,7 +49,7 @@ Gemini 503이 계속되면 자막 없는 영상은 여전히 실패할 수 있�
 
 ### 로컬 실제 생성 결과
 
-2026-12-04 macOS, Bun 1.4.4, 로컬 `bun tools/summary-poc.ts`에서 확인한 값이에요.
+2026-12-04 macOS, Bun 1.4.4, 로컬 `bun tools/summary-v2.ts`에서 확인한 값이에요.
 영상은 `PRNldZmsNHM`(슈카월드, 27분 1초, 한국어 자동 자막)이고, 자막은 810개 발화를 79개 구간으로 묶어 14,580자였어요.
 같은 날 `2lv5xHjLx1c`(코드팩토리, 20분 53초, 한국어 자동 자막)도 33개 구간·6,839자로 DeepSeek와 GPT-6 Luna에서 각각 생성했어요.
 
@@ -88,11 +88,11 @@ Gemini 무료 한도와 직접 비교할 수 있는 실제 청구 값도 확인�
 - Gemini 모델만 바꾸는 방법: 503의 원인이 모델 용량이면 도움이 되지만, 이미 `gemini-3.5-flash-lite`·`3.6`·`3.8`에서
   같은 503을 봤고 영상 입력 비용도 그대로예요.
 - YouTube Data API `captions.download`: 공식 API지만 영상 소유자 OAuth가 필요해 제3자 영상에는 쓸 수 없어요.
-- 자막 없이 오디오만 전사(STT)하는 방법: 자막이 없는 영상까지 덮지만 새 공급자·비용·긴 처리 시간이 붙어 이번 PoC 범위에서 제외했어요.
+- 자막 없이 오디오만 전사(STT)하는 방법: 자막이 없는 영상까지 덮지만 새 공급자·비용·긴 처리 시간이 붙어 이번 v2 범위에서 제외했어요.
 
 ## 가정·한계와 영향
 
-- YouTube는 공개된 자막 다운로드 API를 제공하지 않아요. 이 PoC는 웹 플레이어가 쓰는 비공식 Innertube·timedtext 경로를 써요.
+- YouTube는 공개된 자막 다운로드 API를 제공하지 않아요. 이 v2 경로는 웹 플레이어가 쓰는 비공식 Innertube·timedtext 경로를 써요.
   YouTube 약관과 서비스 변경에 취약하고, 운영 적용 전에 팀의 약관 검토가 필요해요.
 - 자막이 없는 영상(음악·무발화·Shorts·자막 미제공)은 Gemini 폴백으로 처리해요.
   폴백은 자막 조회 시간 뒤 Gemini를 호출하므로 평소보다 느리고, Gemini 503이 계속되면 그 영상은 실패해요.
@@ -102,7 +102,7 @@ Gemini 무료 한도와 직접 비교할 수 있는 실제 청구 값도 확인�
   프롬프트 인젝션을 완전히 막았다고 보지는 않아요.
 - OpenCode Go는 "OpenCode와 비슷한 코딩 에이전트" 사용을 전제로 하고 트래픽 남용을 감시한다고 안내해요.
   제품의 대량 영상 요약에 Go 구독 키를 쓰는 것은 의도된 사용 범위를 벗어날 수 있어요.
-  운영에는 Console 종량제 키나 모델 공급자 직접 API를 쓰는 편이 맞아요. PoC는 현재 저장된 Go 키로만 확인했어요.
+  운영에는 Console 종량제 키나 모델 공급자 직접 API를 쓰는 편이 맞아요. v2 검증은 현재 저장된 Go 키로만 확인했어요.
 - GPT-6 Luna는 공급자 정책상 요청이 최대 30일 보관될 수 있어요([Go 개인정보 표](https://opencode.ai/docs/console/go/) 확인).
   영상 자막에 민감한 내용이 있으면 보관 정책을 먼저 확인해야 해요.
 - 생성 시간이 23~167초로 편차가 컸고 추론 토큰도 516~8,173으로 달랐어요. GPT-6 Luna는 23~36초로 가장 빨랐어요. 1분 Cron과 660초 실행권 안에는 들어오지만
@@ -120,7 +120,7 @@ Gemini 무료 한도와 직접 비교할 수 있는 실제 청구 값도 확인�
 
 - `mise run api:check`를 통과했어요(workerd 테스트 504개, 도구 테스트 19개, 스크립트 테스트 52개, Biome·타입·Worker dry-run 포함).
   새 테스트는 자막 트랙 선택·구간 묶기·실패 이유, 요청 본문·추론 강도·사용량 매핑, 상태 코드 분류, 시간 초과, CLI 기록을 확인해요.
-- 로컬 실제 생성은 `OPENCODE_API_KEY=<Go 키> bun run summary:poc <URL> <runId>`로 2편 6회 실행했어요(GPT-6 Luna 2회, 비교용 DeepSeek 4회).
+- 로컬 실제 생성은 `OPENCODE_API_KEY=<Go 키> bun run summary:v2 <URL> <runId>`로 2편 6회 실행했어요(GPT-6 Luna 2회, 비교용 DeepSeek 4회).
 - 새 실행기 테스트는 자막이 있을 때 OpenCode만 호출하는지, 자막이 없을 때 Gemini로 폴백하는지,
   저장된 OpenCode 프로필의 변조를 거부하는지 확인해요. `test/jobs.test.ts`에 두 경로가 있어요.
 - 아직 확인하지 않은 항목: GitHub production Secret 등록 뒤 실제 배포 반영, 배포 Worker에서 자막 경로,
@@ -134,6 +134,6 @@ Gemini 무료 한도와 직접 비교할 수 있는 실제 청구 값도 확인�
 
 ## 반론과 변경 이력
 
-- 2026-12-04: PoC 구현·로컬 검사·실제 생성 3회를 기록했어요. 운영 전환은 확정하지 않았어요.
+- 2026-12-04: v2 구현·로컬 검사·실제 생성 3회를 기록했어요. 운영 전환은 확정하지 않았어요.
 - 2026-12-04: 사용자 요청으로 기본 모델을 DeepSeek V4.1 Flash에서 GPT-6 Luna로 바꾸고 같은 영상으로 다시 생성했어요. 36초·7,415자·인용 43개였어요. 같은 날 두 번째 영상도 23초·5,337자·인용 30개로 생성했어요.
 - 2026-12-04: 사용자가 자막 우선 + Gemini 폴백, 기본 GPT-6 Luna high, GitHub Secret 등록과 PR 생성을 승인해 상태를 확정으로 바꿨어요.

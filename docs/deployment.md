@@ -80,7 +80,7 @@ Gemini 운영 설정은 [ADR-0015](decisions/0015-gemini-production-settings.md)
 키는 `secrets.GEMINI_API_KEY`, 모델은 `vars.GEMINI_MODEL`로 읽어요. 모델은 비밀값이 아니므로 Variable로 관리해요.
 2026-12-04부터 기본 요약은 자막 + OpenCode Go GPT-6 Luna이고, 자막이 없거나 받아오지 못할 때만 Gemini로 폴백해요.
 기본 모델과 추론 강도는 코드의 `OPENCODE_DEFAULT_MODEL`·`OPENCODE_DEFAULT_REASONING_EFFORT`에 있어요.
-OpenCode 키는 `secrets.OPENCODE_API_KEY`로 전달하고, Gemini 키·모델은 폴백을 위해 계속 등록해요([ADR-0058](decisions/0058-youtube-captions-llm-poc.md)).
+OpenCode 키는 `secrets.OPENCODE_API_KEY`로 전달하고, Gemini 키·모델은 폴백을 위해 계속 등록해요([ADR-0058](decisions/0058-youtube-captions-llm-v2.md)).
 
 ## 인프라를 바꿀 때
 

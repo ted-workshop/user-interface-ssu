@@ -12,7 +12,7 @@
 자막이 없거나 플레이어·자막 요청이 실패하면 같은 분석 작업에서 Gemini Interactions로 폴백해요.
 OpenCode 생성 자체가 실패한 경우에는 중복 호출과 결과 불명을 피하려고 폴백하지 않아요.
 접수 가능 여부와 채널 자동화는 `OPENCODE_API_KEY`로 판단하고, `GEMINI_API_KEY`·`GEMINI_MODEL`은 폴백에만 써요.
-자막 경로·측정·위험은 [ADR-0058](decisions/0058-youtube-captions-llm-poc.md)에 있어요.
+자막 경로·측정·위험은 [ADR-0058](decisions/0058-youtube-captions-llm-v2.md)에 있어요.
 
 ## 현재 설정
 

@@ -12,10 +12,10 @@ import {
 import { getTranscript, TranscriptError } from "../src/transcript";
 
 /**
- * Gemini 없이 YouTube 자막 + OpenCode Go 모델로 리포트를 만드는 PoC예요.
+ * Gemini 없이 YouTube 자막 + OpenCode Go 모델로 리포트를 만드는 v2 경로예요.
  * 기존 영속 실행기와 분리해 실제 품질·시간·비용을 비교하는 데만 써요.
  */
-export async function runSummaryPocCommand(args: string[], directory: string) {
+export async function runSummaryV2Command(args: string[], directory: string) {
   const [rawUrl, runId] = args;
   if (
     args.length !== 2 ||
@@ -132,7 +132,7 @@ function writePrivateJson(path: string, value: object) {
 
 if (import.meta.main) {
   try {
-    const result = await runSummaryPocCommand(
+    const result = await runSummaryV2Command(
       process.argv.slice(2),
       resolve(import.meta.dir, "../.artifacts/opencode"),
     );
@@ -142,7 +142,7 @@ if (import.meta.main) {
     console.error(
       error instanceof SummaryError
         ? error.message
-        : "PoC를 중단했어요. 입력과 기존 실행 기록을 확인해 주세요.",
+        : "v2 실행을 중단했어요. 입력과 기존 실행 기록을 확인해 주세요.",
     );
     process.exitCode = 1;
   }

@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createApp } from "../src/app";
 import { sha256Hex } from "../src/auth";
 import { EmailError, type EmailMessage } from "../src/email";
-import { runBackgroundJobs } from "../src/jobs/runner";
+import { type JobProviders, runBackgroundJobs } from "../src/jobs/runner";
 import type { generateReport, getVideoMetadata } from "../src/summary";
 
 const now = 1_800_000_000;
@@ -63,6 +63,11 @@ async function deliverMail() {
   await runBackgroundJobs(env, {
     now: () => clock,
     metadata: vi.fn() as unknown as typeof getVideoMetadata,
+    transcript: (async () => {
+      throw new Error("테스트에서는 자막을 받아오지 않아요.");
+    }) as unknown as JobProviders["transcript"],
+    generateFromTranscript:
+      vi.fn() as unknown as JobProviders["generateFromTranscript"],
     generate: vi.fn() as unknown as typeof generateReport,
     listVideos: async () => [],
     send: async (_config, message) => {
@@ -785,6 +790,11 @@ test("서버 키가 잘못되면 대기 메일을 지우지 않고 복구 후 �
     {
       now: () => clock,
       metadata: vi.fn() as unknown as typeof getVideoMetadata,
+      transcript: (async () => {
+        throw new Error("테스트에서는 자막을 받아오지 않아요.");
+      }) as unknown as JobProviders["transcript"],
+      generateFromTranscript:
+        vi.fn() as unknown as JobProviders["generateFromTranscript"],
       generate: vi.fn() as unknown as typeof generateReport,
       listVideos: async () => [],
       send,

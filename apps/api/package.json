@@ -11,6 +11,7 @@
     "test": "vitest run && bun test tools",
     "email": "bun tools/email.ts",
     "summary": "bun tools/summary.ts",
+    "summary:poc": "bun tools/summary-poc.ts",
     "build": "wrangler deploy --dry-run --outdir dist",
     "check": "bun run types:check && bun run typecheck && bun run test && bun run build"
   },

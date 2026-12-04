@@ -17,7 +17,8 @@ import {
   failAnalysis,
   markAnalysisDispatched,
 } from "../src/jobs/analysis";
-import { runBackgroundJobs } from "../src/jobs/runner";
+import { type JobProviders, runBackgroundJobs } from "../src/jobs/runner";
+import { OPENCODE_DEFAULT_MODEL } from "../src/opencode-summary";
 
 const now = 1_800_000_000;
 const owner = "11111111-1111-4111-8111-111111111111";
@@ -335,6 +336,11 @@ describe("직접 요약 HTTP 계약", () => {
         channelUrl: "https://www.youtube.com/@fixture",
         metadataSource: "https://www.youtube.com/oembed",
       }),
+      transcript: (async () => {
+        throw new Error("테스트에서는 자막을 받아오지 않아요.");
+      }) as unknown as JobProviders["transcript"],
+      generateFromTranscript:
+        vi.fn() as unknown as JobProviders["generateFromTranscript"],
       generate: async () => ({
         markdown: "검사 보고서",
         model,
@@ -459,7 +465,7 @@ describe("직접 요약 HTTP 계약", () => {
     );
   });
 
-  test.each([{ GEMINI_API_KEY: "" }, { GEMINI_MODEL: "unknown" }])(
+  test.each([{ OPENCODE_API_KEY: "" }, { OPENCODE_API_KEY: " " }])(
     "준비되지 않은 설정 %j에서는 새 작업을 만들지 않아요",
     async (override) => {
       const response = await post(undefined, { ...settings, ...override });
@@ -626,7 +632,12 @@ describe("직접 요약 HTTP 계약", () => {
     ]);
     const stored = await enqueueAnalysis(
       env.DB,
-      { userId: owner, url, model, subscriptionId: "sub" },
+      {
+        userId: owner,
+        url,
+        model: OPENCODE_DEFAULT_MODEL,
+        subscriptionId: "sub",
+      },
       now,
     );
     await failNext();

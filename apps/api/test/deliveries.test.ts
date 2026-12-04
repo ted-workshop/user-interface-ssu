@@ -49,6 +49,11 @@ function providers(send: JobProviders["send"]) {
       channelUrl: "https://www.youtube.com/@fixture",
       metadataSource: "https://www.youtube.com/oembed",
     })) as unknown as typeof getVideoMetadata,
+    transcript: (async () => {
+      throw new Error("테스트에서는 자막을 받아오지 않아요.");
+    }) as unknown as JobProviders["transcript"],
+    generateFromTranscript:
+      vi.fn() as unknown as JobProviders["generateFromTranscript"],
     generate: vi.fn(async () => ({
       markdown: "검사 보고서 본문",
       model,

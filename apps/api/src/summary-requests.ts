@@ -21,7 +21,11 @@ import {
   retryAnalysis,
 } from "./jobs/analysis";
 import { JobError, unixNow } from "./jobs/shared";
-import { SummaryError, summaryConfigSchema } from "./summary";
+import {
+  OPENCODE_DEFAULT_MODEL,
+  openCodeSummaryConfigSchema,
+} from "./opencode-summary";
+import { SummaryError } from "./summary";
 
 const submission = z.strictObject({ url: z.string().trim().min(1).max(2048) });
 const retry = z.strictObject({ attempt: z.number().int().min(1).max(3) });
@@ -31,9 +35,8 @@ const querySchema = z.strictObject({
 });
 
 function admissionLimit(env: Env) {
-  const config = summaryConfigSchema.safeParse({
-    apiKey: env.GEMINI_API_KEY,
-    model: env.GEMINI_MODEL,
+  const config = openCodeSummaryConfigSchema.safeParse({
+    apiKey: env.OPENCODE_API_KEY,
   });
   // 새 분석·재시도의 하루 상한은 ADR-0024(2026-12-01 20회로 변경)를 따라요.
   return config.success ? DAILY_ADMISSION_LIMIT : 0;
@@ -68,7 +71,7 @@ summaryRequests.post("/", async (c) => {
   const result = await enqueueAnalysis(c.env.DB, {
     userId: c.get("userId"),
     url: input.url,
-    model: c.env.GEMINI_MODEL,
+    model: OPENCODE_DEFAULT_MODEL,
     admissionLimit: limit,
   });
   c.header("Location", `/v1/summary-requests/${result.id}`);

@@ -38,6 +38,7 @@ const credentials = {
   SMTP_USER: "fixture@gmail.com",
   SMTP_APP_PASSWORD: "fixture-smtp-password",
   GEMINI_API_KEY: "fixture-gemini-key",
+  OPENCODE_API_KEY: "fixture-opencode-key",
   AUTH_TOKEN_KEY: "fixture-auth-token-key",
   YOUTUBE_API_KEY: "fixture-youtube-key",
 };
@@ -86,6 +87,7 @@ if (operation === "deploy" && !call.dryRun && process.env.QLETTER_TEST_DEPLOY_FA
     "secrets.SMTP_USER": credentials.SMTP_USER,
     "secrets.SMTP_APP_PASSWORD": credentials.SMTP_APP_PASSWORD,
     "secrets.GEMINI_API_KEY": credentials.GEMINI_API_KEY,
+    "secrets.OPENCODE_API_KEY": credentials.OPENCODE_API_KEY,
     "secrets.AUTH_TOKEN_KEY": credentials.AUTH_TOKEN_KEY,
     "secrets.YOUTUBE_API_KEY": credentials.YOUTUBE_API_KEY,
     "secrets.CLOUDFLARE_API_TOKEN": "fixture-cloudflare-token",
@@ -164,6 +166,7 @@ test.each([
   "SMTP_USER",
   "SMTP_APP_PASSWORD",
   "GEMINI_API_KEY",
+  "OPENCODE_API_KEY",
   "AUTH_TOKEN_KEY",
   "YOUTUBE_API_KEY",
   "GEMINI_MODEL",

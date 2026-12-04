@@ -17,6 +17,7 @@
       "SMTP_USER",
       "SMTP_APP_PASSWORD",
       "GEMINI_API_KEY",
+      "OPENCODE_API_KEY",
       "AUTH_TOKEN_KEY",
       "YOUTUBE_API_KEY"
     ]

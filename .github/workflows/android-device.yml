@@ -93,7 +93,8 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           # 현재 AGP는 쉼표가 든 runner 인자를 나눠 첫 패키지만 실행하므로 각각 실행해요.
           for group in common collection; do
-            mise exec -- apps/android/gradlew -p apps/android connectedDebugAndroidTest -Pqletter.apiBaseUrl=http://127.0.0.1:3000/ -Pandroid.testInstrumentationRunnerArguments.package="kr.ac.ssu.qletter.$group" -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+            # Gradle 9.6의 UTP 기기 테스트 태스크가 구성 캐시에 직렬화되지 않아 이 실행만 캐시를 꺼요.
+            mise exec -- apps/android/gradlew -p apps/android --no-configuration-cache connectedDebugAndroidTest -Pqletter.apiBaseUrl=http://127.0.0.1:3000/ -Pandroid.testInstrumentationRunnerArguments.package="kr.ac.ssu.qletter.$group" -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
             mkdir -p "$evidence/$group"
             cp -R apps/android/app/build/outputs/androidTest-results/connected "$evidence/$group/results"
             cp -R apps/android/app/build/reports/androidTests/connected "$evidence/$group/report"

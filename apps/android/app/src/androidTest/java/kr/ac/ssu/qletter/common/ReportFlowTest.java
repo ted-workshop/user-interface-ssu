@@ -1,11 +1,13 @@
 package kr.ac.ssu.qletter.common;
 
+import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasToString;
 import static org.junit.Assert.*;
 import static org.junit.Assume.assumeTrue;
 
@@ -16,11 +18,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import kr.ac.ssu.qletter.BuildConfig;
 import kr.ac.ssu.qletter.R;
+import okhttp3.HttpUrl;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -36,12 +41,15 @@ public class ReportFlowTest {
   private MockWebServer server;
   private QletterApplication app;
   private final AtomicInteger listCalls = new AtomicInteger();
+  private final BlockingQueue<HttpUrl> listUrls = new LinkedBlockingQueue<>();
   private volatile boolean fail;
   private volatile boolean empty;
   private volatile boolean missing;
+  private volatile boolean includeChannel;
   private volatile long delay;
   private static final String FIRST = "11111111-1111-4111-8111-111111111111";
   private static final String SECOND = "22222222-2222-4222-8222-222222222222";
+  private static final String CHANNEL_URL = "https://www.youtube.com/@qletter";
 
   @Before
   public void prepare() throws Exception {
@@ -63,12 +71,19 @@ public class ReportFlowTest {
             if (path.equals("/v1/collections")) return json("{\"items\":[],\"nextCursor\":null}");
             if (path.equals("/v1/reports")) {
               listCalls.incrementAndGet();
+              listUrls.add(request.getRequestUrl());
               if (fail) return json("{}").setResponseCode(503);
               if (empty || request.getRequestUrl().queryParameter("q") != null)
                 return json("{\"items\":[],\"nextCursor\":null}");
               boolean next = request.getRequestUrl().queryParameter("cursor") != null;
+              String item = report(next ? SECOND : FIRST, next ? "두 번째 리포트" : "첫 번째 리포트", false);
+              if (includeChannel)
+                item =
+                    item.replace(
+                        "\"channelName\":null,\"channelUrl\":null",
+                        "\"channelName\":\"테스트 채널\",\"channelUrl\":\"" + CHANNEL_URL + "\"");
               return json("{\"items\":["
-                      + report(next ? SECOND : FIRST, next ? "두 번째 리포트" : "첫 번째 리포트", false)
+                      + item
                       + "],\"nextCursor\":"
                       + (next ? "null" : "\"next-page\"")
                       + "}")
@@ -145,6 +160,65 @@ public class ReportFlowTest {
       onView(withId(R.id.report_back)).perform(click());
       awaitText("두 번째 리포트");
       assertEquals(2, listCalls.get());
+    }
+  }
+
+  @Test
+  public void 검색과_필터를_조합하고_회전한_뒤_초기화해요() throws Exception {
+    includeChannel = true;
+    try (ActivityScenario<MainActivity> screen = ActivityScenario.launch(MainActivity.class)) {
+      onView(withId(R.id.tab_reports)).perform(click());
+      awaitText("첫 번째 리포트");
+      HttpUrl initial = nextListUrl();
+      assertNull(initial.queryParameter("q"));
+      assertNull(initial.queryParameter("origin"));
+      assertNull(initial.queryParameter("deliveryStatus"));
+      assertNull(initial.queryParameter("channelUrl"));
+
+      onView(withId(R.id.report_channel_filter)).perform(click());
+      assertEquals(CHANNEL_URL, nextListUrl().queryParameter("channelUrl"));
+      awaitCheck(() -> onView(withId(R.id.report_channel)).check(matches(isDisplayed())));
+
+      onView(withId(R.id.report_search)).perform(replaceText("  찾을 제목  "), closeSoftKeyboard());
+      onView(withId(R.id.report_search_button)).perform(click());
+      HttpUrl searched = nextListUrl();
+      assertEquals("찾을 제목", searched.queryParameter("q"));
+      assertEquals(CHANNEL_URL, searched.queryParameter("channelUrl"));
+
+      onView(withId(R.id.report_origin)).perform(click());
+      onData(hasToString("채널 자동")).perform(click());
+      HttpUrl byOrigin = nextListUrl();
+      assertEquals("찾을 제목", byOrigin.queryParameter("q"));
+      assertEquals("channel", byOrigin.queryParameter("origin"));
+      assertEquals(CHANNEL_URL, byOrigin.queryParameter("channelUrl"));
+
+      onView(withId(R.id.report_delivery)).perform(click());
+      onData(hasToString("발송 실패")).perform(click());
+      HttpUrl combined = nextListUrl();
+      assertEquals("찾을 제목", combined.queryParameter("q"));
+      assertEquals("channel", combined.queryParameter("origin"));
+      assertEquals("failed", combined.queryParameter("deliveryStatus"));
+      assertEquals(CHANNEL_URL, combined.queryParameter("channelUrl"));
+      awaitCheck(
+          () ->
+              onView(withId(R.id.report_message))
+                  .check(matches(withText(R.string.report_no_matches))));
+
+      screen.recreate();
+      onView(withId(R.id.report_search)).check(matches(withText("  찾을 제목  ")));
+      onView(withId(R.id.report_origin)).check(matches(withSpinnerText("채널 자동")));
+      onView(withId(R.id.report_delivery)).check(matches(withSpinnerText("발송 실패")));
+      onView(withId(R.id.report_channel)).check(matches(isDisplayed()));
+      onView(withId(R.id.report_reset)).perform(click());
+      HttpUrl reset = nextListUrl();
+      assertNull(reset.queryParameter("q"));
+      assertNull(reset.queryParameter("origin"));
+      assertNull(reset.queryParameter("deliveryStatus"));
+      assertNull(reset.queryParameter("channelUrl"));
+      onView(withId(R.id.report_search)).check(matches(withText("")));
+      onView(withId(R.id.report_origin)).check(matches(withSpinnerText("생성 경로 전체")));
+      onView(withId(R.id.report_delivery)).check(matches(withSpinnerText("발송 상태 전체")));
+      awaitText("첫 번째 리포트");
     }
   }
 
@@ -233,6 +307,12 @@ public class ReportFlowTest {
         Thread.sleep(50);
       }
     }
+  }
+
+  private HttpUrl nextListUrl() throws Exception {
+    HttpUrl url = listUrls.poll(10, TimeUnit.SECONDS);
+    assertNotNull("리포트 목록 요청을 확인해요", url);
+    return url;
   }
 
   private void capture(String name) throws Exception {
